@@ -1,0 +1,139 @@
+---
+name: review-task
+description: Review a finished change against its requirements, the project's rules and engineering-standards, using fresh reviewers that did not write the code. Fixes proven defects in the agent's own task work, and only reports for anyone else's code. Use after implementing a task, before a commit or pull request, or when the user says "review this", "review my branch", "is this ready to merge" or "check the diff". Not for explaining code or for reviewing a plan that has no code yet.
+---
+
+# Review a task
+
+Two reviews with different jobs. The first asks whether the change is correct. The
+second asks whether the code is well shaped. Keep them apart, because a reviewer
+who does both spends its attention on shape and misses bugs.
+
+## 1. Set the scope
+
+Collect these before any review starts:
+
+- **Requirements:** the approved plan, the issue, or the user's own words.
+- **Diff:** against the branch it will merge into, plus uncommitted and new files.
+- **Rules:** `AGENTS.md`, `CLAUDE.md` and the decision records for that area.
+- **Standards:** load the `engineering-standards` skill by name and follow its
+  loading table. If it is not installed, say so in the report and continue.
+
+If you cannot find the requirements, ask for them. When you cannot ask, review
+without them and put that first in the report. Never guess a requirement and then
+judge the code against your guess.
+
+**Mode.** Decide it now, because it controls whether you may edit:
+
+| Whose change | Mode |
+|---|---|
+| Work done for the current task | Fix proven defects, then report |
+| Anyone else's code, a pull request, or unclear | Report only. Edit nothing until the user picks |
+
+## 2. Run the checks
+
+Run the project's own tests, types, lint and boundary checks. Keep the command and
+its result. Do this yourself, even when a delegate says they passed. A check that
+could not run is reported as not run, never as passed.
+
+## 3. Correctness review
+
+Give it to a fresh read-only agent that did not write the code, following your
+normal rules for delegating. Pass it the scope from step 1, not your reasoning or
+your opinion of the change. If you cannot start one, reread the full diff yourself
+and say in the report that the review was not independent.
+
+It checks, in this order:
+
+1. Each requirement: met, partly met, missing, or built differently.
+2. Behavior nobody asked for.
+3. Failures: empty, repeated, concurrent, partial, slow or refused.
+4. Security and data: access checks per record, outside input, secrets, lost or
+   half-saved data.
+5. Project rules, then `engineering-standards`.
+6. Tests: would they fail if the behavior broke?
+
+## 4. Structure review
+
+Skip this for a change that touches only text, configuration or a few lines, and
+say that it was skipped.
+
+Use the rubric in the `thermo-nuclear-code-quality-review` skill. It is marked for
+users to start, so do not call it as a skill. Read its `SKILL.md` from the
+installed skills folder and hand it to a second fresh read-only agent. If the
+project restricts when that review may run, follow the project. If it is not
+installed, use the design rules in `engineering-standards`, and name the missing
+skill in the report.
+
+That rubric is demanding on purpose. Treat its approval bar as advice: its findings
+never block a task and are never applied without the user.
+
+## 5. Prove each finding
+
+Open the code and confirm every finding before you keep it. Each one needs:
+
+- **Where:** file and line.
+- **What happens:** the input or situation, and the wrong result.
+- **Why it matters:** the requirement, rule or loss involved.
+- **Smallest fix.**
+
+Drop a finding when you cannot describe how it goes wrong, when it is taste, or
+when the project recorded a reason for it. Check the language version before
+calling something a syntax error. An empty list is a good result. Say so plainly
+and do not fill it.
+
+## 6. Sort and act
+
+| Group | What belongs here | In fix mode |
+|---|---|---|
+| Must fix | Bug, missed requirement, security or data risk, broken project rule | Fix it |
+| Your decision | The fix changes agreed behavior, or touches one of the stops below | Ask |
+| Optional | Structure, simplification, naming | Report only |
+
+A problem that the target branch already has, and that this change only repeats, is
+Optional. Name it once and suggest a separate task.
+
+**Give a clear verdict.** The result is "ready after your decisions" only when a
+different answer would change the code before the merge. If you recommend merging
+as it stands, the result is "ready", and the question moves to Optional.
+
+**Always stop and ask before:** deleting or rewriting stored data, breaking a
+public API, changing sign-in or permissions, or adding a paid service.
+
+For each fix: write a failing test when the defect can be tested, make the
+smallest change, and run the checks again. Then review only the fixes. After two
+rounds with new defects still appearing, stop and report, because the design is
+probably the problem.
+
+Do not mix cleanup into a fix. Remove code only when the fix leaves it unused, and
+name what you removed. Everything else stays under Optional.
+
+## 7. Report
+
+```markdown
+## Review: <task>
+
+**Result:** ready | ready after your decisions | not ready
+**Reviewed:** <base>..<head>, <n> files. Independent: yes | no
+
+### Requirements
+| Requirement | Status | Evidence |
+
+### Checks
+| Command | Result |
+
+### Must fix
+<number>. <file:line> <what happens>. Fix: <done, with test | proposed>
+
+### Your decision
+<number>. <question>. I recommend <option>, because <reason>
+
+### Optional
+<number>. <file:line> <improvement and what it removes>
+
+### Not checked
+<what was skipped, missing or could not run>
+```
+
+Leave out empty sections, except "Not checked". In report-only mode, end by asking
+which numbers to fix.

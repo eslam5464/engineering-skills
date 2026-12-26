@@ -1,0 +1,79 @@
+diff --git a/shop/handlers.py b/shop/handlers.py
+index a641e54..5f1d43e 100644
+--- a/shop/handlers.py
++++ b/shop/handlers.py
+@@ -9,3 +9,16 @@ def get_order(store: Store, shop_id: str, order_id: str) -> tuple[int, dict]:
+     if row is None:
+         return 404, {"error": "order not found"}
+     return 200, {"id": row["id"], "paid_minor": row["paid_minor"]}
++
++
++def list_orders(store: Store, shop_id: str, query: dict[str, str]) -> tuple[int, dict]:
++    try:
++        limit = int(query.get("limit", "20"))
++    except ValueError, TypeError:
++        return 400, {"error": "limit must be a number"}
++    if not 1 <= limit <= 100:
++        return 400, {"error": "limit must be 1 to 100"}
++    rows = store.latest_orders(shop_id, limit)
++    return 200, {
++        "orders": [{"id": r["id"], "paid_minor": r["paid_minor"]} for r in rows]
++    }
+diff --git a/shop/store.py b/shop/store.py
+index d9553e3..3afb9e1 100644
+--- a/shop/store.py
++++ b/shop/store.py
+@@ -21,3 +21,11 @@ class Store:
+             "SELECT * FROM orders WHERE shop_id = ? AND id = ?",
+             (shop_id, order_id),
+         ).fetchone()
++
++    def latest_orders(self, shop_id: str, limit: int) -> list[sqlite3.Row]:
++        # paid_at is always UTC ISO text of one length, so text order is time order.
++        return self.conn.execute(
++            "SELECT * FROM orders WHERE shop_id = ?"
++            " ORDER BY paid_at DESC, id LIMIT ?",
++            (shop_id, limit),
++        ).fetchall()
+diff --git a/tests/test_order_list.py b/tests/test_order_list.py
+new file mode 100644
+index 0000000..b09f825
+--- /dev/null
++++ b/tests/test_order_list.py
+@@ -0,0 +1,36 @@
++import sqlite3
++import unittest
++
++from shop.handlers import list_orders
++from shop.store import Store
++
++
++class OrderListTest(unittest.TestCase):
++    def setUp(self) -> None:
++        self.store = Store(sqlite3.connect(":memory:"))
++        self.store.create_tables()
++        self.store.conn.executemany(
++            "INSERT INTO orders VALUES (?, ?, 'a@b.c', 10000, ?)",
++            [
++                ("old", "s1", "2026-12-01T10:00:00+00:00"),
++                ("new-b", "s1", "2026-12-02T10:00:00+00:00"),
++                ("new-a", "s1", "2026-12-02T10:00:00+00:00"),
++                ("other", "s2", "2026-12-03T10:00:00+00:00"),
++            ],
++        )
++
++    def ids(self, **query: str) -> list[str]:
++        status, body = list_orders(self.store, "s1", query)
++        self.assertEqual(status, 200)
++        return [order["id"] for order in body["orders"]]
++
++    def test_newest_first_own_shop_only_with_stable_ties(self) -> None:
++        self.assertEqual(self.ids(), ["new-a", "new-b", "old"])
++
++    def test_limit_cuts_the_list(self) -> None:
++        self.assertEqual(self.ids(limit="1"), ["new-a"])
++
++    def test_edges_of_limit(self) -> None:
++        for limit, status in [("0", 400), ("1", 200), ("100", 200), ("101", 400), ("x", 400)]:
++            with self.subTest(limit=limit):
++                self.assertEqual(list_orders(self.store, "s1", {"limit": limit})[0], status)
