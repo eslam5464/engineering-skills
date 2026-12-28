@@ -124,6 +124,32 @@ test("updating our own skills needs no warning", (t) => {
   assert.equal(box.calls("add").length, 2);
 });
 
+test("a link that Git wrote as a text file counts as the skill it points to", (t) => {
+  const box = sandbox(t);
+  const folder = "project/.agents/skills";
+  box.addSkill("tdd", { source: "mattpocock/skills", folder });
+  box.addSkill("eli5", { source: "dreambigou/eli5", folder });
+  mkdirSync(box.place("project/.claude/skills"), { recursive: true });
+  for (const name of ["tdd", "eli5"]) {
+    writeFileSync(box.place(`project/.claude/skills/${name}`), `../../.agents/skills/${name}`);
+  }
+
+  const result = box.run("1|2|1|3|");
+  assert.equal(result.code, 0);
+  assert.doesNotMatch(result.text, /did not come from/);
+  // The old version in .agents is updated too, and nothing in Git is a link.
+  for (const { args } of box.calls("add")) assert.ok(args.includes("universal") && args.includes("--copy"));
+  assert.doesNotMatch(box.run("|", ["--remove", "--project"]).text, /Left alone/);
+});
+
+test("a text file that is no link is the user's own", (t) => {
+  const box = sandbox(t);
+  mkdirSync(box.place("home/.claude/skills"), { recursive: true });
+  writeFileSync(box.place("home/.claude/skills/tdd"), "my notes");
+  assert.match(box.run("||1|").text, /did not come from this installer/);
+  assert.equal(box.calls("add").length, 0);
+});
+
 test("only a typed yes removes", (t) => {
   const box = sandbox(t);
   const path = box.addSkill("plan-task");

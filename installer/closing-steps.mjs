@@ -44,7 +44,8 @@ function hookStep(choices) {
   const hook = `${skillsFolder(choices)}/engineering-standards/scripts/commit-msg`;
   if (choices.project) {
     return `3. Remove any AI credit that still gets into a commit in this project. If the
-   project already has a commit-msg hook, add the script to that one instead:
+   project already has a commit-msg hook, add the script to that one instead. On
+   Windows, run this in Git Bash:
 
 test -e "$(git rev-parse --git-path hooks/commit-msg)" || install -m 755 ${hook} "$(git rev-parse --git-path hooks/commit-msg)"`;
   }
