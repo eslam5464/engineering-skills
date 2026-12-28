@@ -2,12 +2,14 @@
 // Asks what to install or remove, then does it for Claude Code, Codex and OpenCode.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 
 import { installs, recommendedChoices, withIgnoredPaths } from "./installer/choices.mjs";
 import { closingSteps } from "./installer/closing-steps.mjs";
-import { askChoices, askToInstall, summary } from "./installer/questions.mjs";
+import { hasOtherSkillWithSameName, skillsToReplace } from "./installer/on-disk.mjs";
+import { askChoices, askToInstall, replaceWarning, summary } from "./installer/questions.mjs";
 import {
   HOOK_SECTION,
   HOOK_SKILL,
@@ -77,15 +79,30 @@ function askUser(options) {
   return withTerminal(async (ask) => {
     const choices = await askChoices(ask, { project: options.project, isRepo: isInGitRepo() });
     console.log(summary(choices, installs(choices, options)));
-    return (await askToInstall(ask)) ? choices : null;
+    return (await askToInstall(ask, findReplaced(choices, options))) ? choices : null;
   });
 }
 
+/** Finds the user's own skills that this install would replace. */
+function findReplaced(choices, { ownSource }) {
+  const root = choices.project ? process.cwd() : homedir();
+  // Without a list, every skill that is already there counts as the user's own.
+  return skillsToReplace(choices, { root, installed: listInstalled(choices.project) ?? [], ownSource });
+}
+
 async function install(options) {
-  const choices = options.yes ? recommendedChoices({ project: options.project }) : await askUser(options);
+  const choices = options.yes
+    ? recommendedChoices({ project: options.project, isRepo: isInGitRepo() })
+    : await askUser(options);
   if (choices === null) {
     console.log("Nothing was installed.");
     return 0;
+  }
+
+  const replaced = options.yes ? findReplaced(choices, options) : [];
+  if (replaced.length > 0) {
+    console.error(`${replaceWarning(replaced)}\nNothing was installed. Without --yes you can decide yourself.`);
+    if (!options["dry-run"]) return 1;
   }
 
   const commands = installs(choices, options);
@@ -107,7 +124,13 @@ async function install(options) {
 /** Lists the installed skills, or gives null when that fails. */
 function listInstalled(project) {
   const result = spawnNpx(listArgs(project), { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
-  return result.status === 0 ? JSON.parse(result.stdout) : null;
+  if (result.status !== 0) return null;
+  try {
+    const installed = JSON.parse(result.stdout);
+    return Array.isArray(installed) ? installed : null;
+  } catch {
+    return null; // The callers say what could not be checked.
+  }
 }
 
 function hasMachineHook() {
@@ -122,8 +145,16 @@ async function remove(options) {
     console.error("Could not list the installed skills. Nothing was removed.");
     return 1;
   }
-  const ours = installedByUs(installed, options.ownSource);
+  const found = installedByUs(installed, options.ownSource);
+  const ours = found.filter(({ path }) => !hasOtherSkillWithSameName(path));
+  const kept = found.filter((skill) => !ours.includes(skill)).map((skill) => skill.name);
+  if (kept.length > 0) {
+    console.log(`
+Left alone: ${kept.join(", ")}. The .agents and .claude folders hold different skills with
+this name, and removing one would delete both. Delete the one you do not want by hand.`);
+  }
   if (ours.length === 0) {
+    if (kept.length > 0) return 0;
     const hint = options.project ? "Without --project it looks on this computer." : "Add --project to look in this project.";
     console.log(`No skills from this repo's installer were found ${place}. ${hint}`);
     return 0;
@@ -152,12 +183,11 @@ async function remove(options) {
   }
   runNpx(args);
 
-  // The tool reports success even when it removed nothing, so look again.
-  const left = installedByUs(listInstalled(options.project) ?? installed, options.ownSource).filter((skill) =>
-    names.includes(skill.name),
-  );
+  // The tool reports success even when it removed nothing, so look at the disk.
+  const left = ours.filter(({ name, path }) => names.includes(name) && existsSync(path)).map((skill) => skill.name);
   if (left.length > 0) {
-    console.error(`\nStill installed: ${left.map((skill) => skill.name).join(", ")}. See the error above.`);
+    console.error(`\nStill installed: ${left.join(", ")}. See the error above.`);
+    if (removesHook) console.error(`The Git setting ${HOOK_SECTION} is already gone. Installing again shows how to set it.`);
     return 1;
   }
   console.log(afterRemoval(names, options.project));
@@ -180,7 +210,8 @@ async function main() {
   }
   if (!values.yes && !process.stdin.isTTY) {
     console.error("Nothing was changed, because nobody can answer the questions here.");
-    console.error("Run this in a terminal, or add --yes to accept every recommended answer.");
+    const meaning = values.remove ? "remove everything that this installer added" : "accept every recommended answer";
+    console.error(`Run this in a terminal, or add --yes to ${meaning}.`);
     return 1;
   }
 

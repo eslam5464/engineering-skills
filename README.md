@@ -81,7 +81,7 @@ update.
 |---|---|
 | `--project` | You want the skills only in the current project |
 | `--remove` | You want to remove skills that this command installed. Add `--project` for the ones in a project |
-| `--yes` | A script runs it, so nobody can answer. It accepts every recommended answer |
+| `--yes` | A script runs it, so nobody can answer. It accepts every recommended answer. With `--remove` it removes everything that this command installed |
 | `--dry-run` | You want to see the commands first |
 | `--copy` | Your system cannot create symbolic links, as on some Windows setups |
 
@@ -115,6 +115,9 @@ without it, tells you so, and asks again in the next task that needs it.
 
 **Removing:** `--remove` lists only the skills that came from this command, never your own.
 It asks for a typed yes, and also removes the machine-wide commit hook when its script goes.
+
+**Your own skills are safe.** If one of yours has the same name, installing warns you and
+needs a typed yes, and removing leaves it alone.
 
 <details>
 <summary><b>Left out on purpose</b></summary>
@@ -160,6 +163,6 @@ Before you push:
 ```bash
 python3 scripts/check.py
 python3 tests/commit_msg_test.py
-node --test tests/install.test.mjs
+node --test tests/*.test.mjs
 uvx ruff check . && uvx ruff format --check scripts tests
 ```

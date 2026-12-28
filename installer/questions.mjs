@@ -88,7 +88,23 @@ export function summary(choices, commands) {
   return `\nThis will be installed for ${names.join(", ")} in ${skillsFolder(choices)}:\n${sources.join("\n")}${ignored}\nSkills run with your agent's permissions.`;
 }
 
-/** Asks for the final yes. */
-export function askToInstall(ask) {
+/** Names the skills that would be lost. */
+export function replaceWarning(paths) {
+  const list = paths.map((path) => `  ${path}`).join("\n");
+  return `These skills are already there and did not come from this installer:\n${list}\nInstalling replaces them, and their content is lost. Rename them to keep them.`;
+}
+
+/**
+ * Asks for the final yes.
+ *
+ * @param {(text: string) => Promise<string>} ask
+ * @param {string[]} replaced Paths of the user's own skills that would be lost. Then
+ *   only a typed yes counts.
+ */
+export async function askToInstall(ask, replaced = []) {
+  if (replaced.length > 0) {
+    const answer = await ask(`\n${replaceWarning(replaced)}\nType yes to replace them, or Enter to stop: `);
+    return ["y", "yes"].includes(answer.trim().toLowerCase());
+  }
   return askUntilValid(ask, "\nInstall? Enter for yes, n for no: ", parseYes);
 }

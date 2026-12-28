@@ -25,7 +25,8 @@ Several missing skills are one question. It counts toward the three questions of
 | `caveman` | juliusbrussee/caveman | Short chat replies |
 | `eli5` | dreambigou/eli5 | Explaining to anyone |
 
-Offer only what is in this table. If one of our own skills is missing, ask the user to
+Offer only what is in this table. The one exception is `graphify`, which `setup-project`
+offers for a very large codebase. If one of our own skills is missing, ask the user to
 run `npx github:eslam5464/engineering-skills`.
 
 **After a yes,** install that skill and nothing else:

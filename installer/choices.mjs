@@ -4,6 +4,16 @@
 export const INSTALLER = "skills@1.12.2";
 export const OWN_REPO = "eslam5464/engineering-skills";
 
+/** Our skills, always installed together. */
+export const OWN_SKILLS = [
+  "engineering-standards",
+  "finalize-task",
+  "implement-task",
+  "plan-task",
+  "review-task",
+  "setup-project",
+];
+
 export const TOOLS = [
   { agent: "claude-code", name: "Claude Code", rules: "~/.claude/CLAUDE.md" },
   { agent: "codex", name: "Codex", rules: "~/.codex/AGENTS.md" },
@@ -31,13 +41,17 @@ export const OTHER_SKILLS = [
 /** What a project install may leave in the repo. Git ignores or shares these. */
 export const PERSONAL_PATHS = [".agents/", ".claude/", ".codex/", "skills-lock.json"];
 
-/** The answers when the user presses Enter everywhere or passes --yes. */
-export function recommendedChoices({ project = false } = {}) {
+/**
+ * The answers when the user presses Enter everywhere or passes --yes.
+ *
+ * Outside a Git repo there is no .gitignore to write.
+ */
+export function recommendedChoices({ project = false, isRepo = true } = {}) {
   return {
     agents: TOOLS.map((tool) => tool.agent),
     project,
     others: OTHER_SKILLS.map((skill) => skill.name),
-    ignore: project ? PERSONAL_PATHS : [],
+    ignore: project && isRepo ? PERSONAL_PATHS : [],
   };
 }
 

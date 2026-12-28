@@ -27,6 +27,8 @@ command nor by an agent during work. What was installed can be removed again.
    and removes them after a typed yes. The user's own skills are never listed. The
    machine-wide commit hook is removed with the skill that holds its script, because Git
    would otherwise refuse every commit.
+   A skill of the user's with the same name is never replaced or removed without a
+   typed yes.
 10. When a change affects a screen, `plan-task`, `implement-task` and `review-task` use
     `frontend-design`. A project that has a look keeps it.
 11. A new screen or a redesign is approved with the plan, in words and one mockup. The

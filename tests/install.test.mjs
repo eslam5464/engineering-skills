@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 
 import {
   OTHER_SKILLS,
+  OWN_SKILLS,
   PERSONAL_PATHS,
   installs,
   parseNumbers,
@@ -83,6 +84,8 @@ test("a skill brings the ones it cannot work without", async () => {
 test("only a clear answer decides the last question", async () => {
   assert.equal(await askToInstall(answering("").ask), true);
   assert.equal(await askToInstall(answering("maybe", "n").ask), false);
+  assert.equal(await askToInstall(answering("").ask, ["/home/me/.claude/skills/tdd"]), false);
+  assert.equal(await askToInstall(answering("yes").ask, ["/home/me/.claude/skills/tdd"]), true);
 });
 
 test("only a computer install is global", () => {
@@ -154,6 +157,10 @@ test("without a terminal nothing happens", () => {
     assert.equal(result.status, 1);
     assert.match(result.stderr, /Nothing was changed/);
   }
+});
+
+test("the list of our own skills is complete", () => {
+  assert.deepEqual(readdirSync(new URL("../skills", import.meta.url)).sort(), OWN_SKILLS);
 });
 
 test("the README and the agent's table list the same skills", () => {
