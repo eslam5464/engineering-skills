@@ -43,7 +43,7 @@ test("the project is recommended, with pros and cons of both", async () => {
 });
 
 test("Git is asked about only where it matters", async () => {
-  const no = await askChoices(answering("1", "0", "2", "2").ask, PROJECT);
+  const no = await askChoices(answering("1", "none", "2", "2").ask, PROJECT);
   assert.deepEqual(no, { agents: ["claude-code"], isProject: true, others: [], shareSkills: false, shareSettings: true });
   const decided = answering("", "", "");
   assert.equal((await askChoices(decided.ask, { ...PROJECT, areSettingsDecided: true })).shareSettings, null);
@@ -65,10 +65,16 @@ test("numbers can be split by commas or spaces, in any order", () => {
   assert.equal(parseNumbers("1.5", 3), null);
 });
 
-test("a skill brings the ones it cannot work without", async () => {
-  const position = String(OTHER_SKILLS.findIndex((skill) => skill.name === "grill-with-docs") + 1);
-  const { others } = await askChoices(answering("", position, "", "").ask, PROJECT);
-  assert.deepEqual(others, ["grilling", "domain-modeling", "grill-with-docs"]);
+test("skills are on until the user leaves them out", async () => {
+  const position = (name) => OTHER_SKILLS.findIndex((skill) => skill.name === name) + 1;
+  const all = OTHER_SKILLS.map((skill) => skill.name);
+  const choose = async (answer) => (await askChoices(answering("", answer, "", "").ask, PROJECT)).others;
+  assert.deepEqual(await choose(""), all);
+  assert.deepEqual(await choose(String(position("caveman"))), all.filter((name) => name !== "caveman"));
+  // grill-with-docs cannot work without grilling.
+  const rest = all.filter((name) => !["grilling", "grill-with-docs"].includes(name));
+  assert.deepEqual(await choose(String(position("grilling"))), rest);
+  assert.deepEqual(await choose("None"), []);
 });
 
 test("only a clear answer decides", async () => {

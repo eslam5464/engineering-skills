@@ -1,6 +1,6 @@
 // The questions. `ask` shows a text and gives the typed answer, so that the tests
 // can answer without a terminal.
-import { OTHER_SKILLS, SKILL_PATHS, TOOLS, parseNumbers, withNeededSkills } from "./choices.mjs";
+import { OTHER_SKILLS, SKILL_PATHS, TOOLS, parseNumbers, withoutSkills } from "./choices.mjs";
 
 async function askUntilValid(ask, text, parse) {
   for (;;) {
@@ -67,10 +67,14 @@ export async function askChoices(ask, { isProject, isRepo, areSettingsDecided })
     `\nWhich tools do you use?\n${numbered(TOOLS.map((tool) => tool.name))}\nNumbers such as 1,3, or Enter for all: `,
     (answer) => parseNumbers(answer, TOOLS.length),
   );
-  const others = await askUntilValid(
+  const leftOut = await askUntilValid(
     ask,
-    `\nOur own skills are always included. Which skills by other people do you want?\n${numbered(OTHER_SKILLS.map((skill) => `${skill.name}: ${skill.use} (${skill.repo})`))}\nNumbers such as 1,2, 0 for none, or Enter for all: `,
-    (answer) => parseNumbers(answer, OTHER_SKILLS.length, { allowNone: true }),
+    `\nOur own skills are always included. These skills by other people are all on:\n${numbered(OTHER_SKILLS.map((skill) => `${skill.name}: ${skill.use} (${skill.repo})`))}\nEnter to keep them all, numbers to leave out such as 2,9, or none to leave out all: `,
+    (answer) => {
+      const text = answer.trim().toLowerCase();
+      if (text === "") return [];
+      return parseNumbers(text === "none" ? "" : text, OTHER_SKILLS.length);
+    },
   );
 
   let [shareSkills, shareSettings] = [true, null];
@@ -91,7 +95,7 @@ export async function askChoices(ask, { isProject, isRepo, areSettingsDecided })
   return {
     agents: tools.map((index) => TOOLS[index].agent),
     isProject,
-    others: withNeededSkills(others.map((index) => OTHER_SKILLS[index].name)),
+    others: withoutSkills(leftOut.map((index) => OTHER_SKILLS[index].name)),
     shareSkills,
     shareSettings,
   };

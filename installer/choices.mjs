@@ -69,14 +69,12 @@ export function recommendedChoices({ isProject = true } = {}) {
  *
  * @param {string} answer What the user typed. Empty means every item.
  * @param {number} count How many items the list has.
- * @param {{ allowNone?: boolean }} options Whether "0" may choose nothing.
  * @returns {number[] | null} Positions from 0 in list order, or null when the
  *   answer makes no sense and must be asked again.
  */
-export function parseNumbers(answer, count, { allowNone = false } = {}) {
+export function parseNumbers(answer, count) {
   const text = answer.trim();
   if (text === "") return Array.from({ length: count }, (_, index) => index);
-  if (text === "0") return allowNone ? [] : null;
 
   const numbers = text.split(/[\s,]+/).filter(Boolean).map(Number);
   const isValid = numbers.every((number) => Number.isInteger(number) && number >= 1 && number <= count);
@@ -84,13 +82,19 @@ export function parseNumbers(answer, count, { allowNone = false } = {}) {
   return [...new Set(numbers)].sort((a, b) => a - b).map((number) => number - 1);
 }
 
-/** Adds the skills that a chosen skill cannot work without. */
-export function withNeededSkills(names) {
-  const wanted = new Set(names);
-  for (const skill of OTHER_SKILLS) {
-    if (wanted.has(skill.name)) for (const needed of skill.needs ?? []) wanted.add(needed);
+/**
+ * Gives every skill by other people, except the ones that the user left out.
+ *
+ * A skill that cannot work without one of those is left out too.
+ */
+export function withoutSkills(leftOut) {
+  const gone = new Set(leftOut);
+  // A skill can need one that itself just went, so repeat until nothing changes.
+  for (let before = -1; before !== gone.size; ) {
+    before = gone.size;
+    for (const { name, needs = [] } of OTHER_SKILLS) if (needs.some((needed) => gone.has(needed))) gone.add(name);
   }
-  return OTHER_SKILLS.map((skill) => skill.name).filter((name) => wanted.has(name));
+  return OTHER_SKILLS.map((skill) => skill.name).filter((name) => !gone.has(name));
 }
 
 /**

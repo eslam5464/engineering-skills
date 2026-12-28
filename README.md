@@ -9,7 +9,7 @@ writes code.
 Works in **Claude Code**, **Codex** and **OpenCode**.
 
 ```bash
-npx skills add eslam5464/engineering-skills
+npx skills add eslam5464/engineering-skills --skill "*"
 ```
 
 Then open your project and say: **"Set up this project"**. It asks you about the rest.
@@ -95,12 +95,14 @@ Your project's own `AGENTS.md` always beats these rules.
 
 | | Short | Everything |
 |---|---|---|
-| Command | `npx skills add eslam5464/engineering-skills` | `npx github:eslam5464/engineering-skills` |
-| Asks at once | Which skills, which tools, project or computer | Also skills by other people, Git, and the shared rules |
+| Command | `npx skills add eslam5464/engineering-skills --skill "*"` | `npx github:eslam5464/engineering-skills` |
+| Skills | All six are on. Leave one out with `--exclude <name>` | All six, and skills by other people are on until you leave them out |
+| Asks at once | Which tools, project or computer | Also Git and the shared rules |
 | The rest | "Set up this project" asks for it | Nothing left but the project's own rules and documents |
 
-With the short command, take all six skills, because they rely on each other. Both need
-Node.js 22.20 or newer.
+Keep all six skills, because they rely on each other. Without `--skill "*"` the short
+command shows a list with nothing ticked: press Space on "Select All", then Enter. Both
+commands need Node.js 22.20 or newer.
 
 ### Project or computer?
 

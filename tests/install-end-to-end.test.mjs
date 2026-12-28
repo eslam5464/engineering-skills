@@ -19,7 +19,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { OWN_SKILLS } from "../installer/choices.mjs";
+import { OTHER_SKILLS, OWN_SKILLS } from "../installer/choices.mjs";
 
 const INSTALL = fileURLToPath(new URL("../install.mjs", import.meta.url));
 const TERMINAL = fileURLToPath(new URL("terminal.py", import.meta.url));
@@ -115,7 +115,9 @@ function sandbox(t) {
 }
 
 // The answers: place, tools, skills by others, skills in Git, settings in Git, rules, install.
-const NOTHING_BY_OTHERS = "||0||||";
+// Leaves out every skill by other people except the first, which is tdd.
+const ALL_BUT_TDD = OTHER_SKILLS.slice(1).map((_, index) => index + 2).join(",");
+const NOTHING_BY_OTHERS = "||none||||";
 
 test("Enter gives one home in the project", (t) => {
   const box = sandbox(t);
@@ -136,14 +138,14 @@ test("Enter gives one home in the project", (t) => {
 
 test("a no at the end changes nothing", (t) => {
   const box = sandbox(t);
-  assert.match(box.run("||0||||n").text, /Nothing was installed/);
+  assert.match(box.run("||none||||n").text, /Nothing was installed/);
   assert.equal(box.calls("add").length, 0);
   assert.equal(box.git("status", "--short"), "");
 });
 
 test("the outer npx's package is not passed on", (t) => {
   const box = sandbox(t);
-  box.run("||1||||");
+  box.run(`||${ALL_BUT_TDD}||||`);
   const calls = box.calls("add");
   assert.deepEqual(calls.map(({ args }) => args[3]), [OURS, "mattpocock/skills"]);
   assert.ok(calls.every(({ passedOn }) => passedOn === undefined));
@@ -161,7 +163,7 @@ test("a computer install leaves the project alone and keeps other skills", (t) =
   const box = sandbox(t);
   box.write("home/.claude/skills/mine/SKILL.md", "mine");
   // Place, tools, skills by others, install.
-  assert.equal(box.run("2||0|").code, 0);
+  assert.equal(box.run("2||none|").code, 0);
   assert.equal(box.git("status", "--short"), "");
   assert.ok(box.isLink("home/.claude/skills/plan-task"));
   assert.equal(box.read("home/.claude/skills/mine/SKILL.md"), "mine");
@@ -171,7 +173,7 @@ test("a computer install leaves the project alone and keeps other skills", (t) =
 
 test("without Claude Code there is no link and no CLAUDE.md", (t) => {
   const box = sandbox(t);
-  assert.equal(box.run("|2|0||||").code, 0);
+  assert.equal(box.run("|2|none||||").code, 0);
   assert.equal(existsSync(box.at("project/.claude")), false);
   assert.equal(existsSync(box.at("project/CLAUDE.md")), false);
   assert.ok(existsSync(box.at("project/AGENTS.md")));
@@ -201,14 +203,14 @@ test("rules in an existing AGENTS.md and CLAUDE.md stay", (t) => {
   box.write("project/AGENTS.md", "# Shop\n\nMoney is in piasters.\n");
   box.write("project/CLAUDE.md", "Never rename bookings.\n");
   // One more answer than usual: add the import line.
-  assert.equal(box.run("||0|||||").code, 0);
+  assert.equal(box.run("||none|||||").code, 0);
   assert.match(box.read("project/AGENTS.md"), /^# Shop\n\nMoney is in piasters\.\n\n<!-- engineering-skills:start/);
   assert.equal(box.read("project/CLAUDE.md"), "@AGENTS.md\n\nNever rename bookings.\n");
 });
 
 test("a no to the rules writes neither file", (t) => {
   const box = sandbox(t);
-  assert.equal(box.run("||0|||n|").code, 0);
+  assert.equal(box.run("||none|||n|").code, 0);
   assert.equal(existsSync(box.at("project/AGENTS.md")), false);
 });
 
@@ -216,11 +218,11 @@ test("the user's own skill is replaced only after a typed yes", (t) => {
   const box = sandbox(t);
   box.write("project/.agents/skills/tdd/SKILL.md", "mine");
   // Enter would accept every later question too, so only this one can stop it.
-  const stopped = box.run("||1|||||||").text;
+  const stopped = box.run(`||${ALL_BUT_TDD}|||||||`).text;
   assert.match(stopped, /did not come from this installer[^]*\.agents\/skills\/tdd[^]*Nothing was installed/);
   assert.equal(box.run(null, ["--yes"]).code, 1);
   assert.equal(box.calls("add").length, 0);
-  assert.equal(box.run("||1|||yes||").code, 0);
+  assert.equal(box.run(`||${ALL_BUT_TDD}|||yes||`).code, 0);
   assert.equal(box.read("project/.agents/skills/tdd/SKILL.md"), "v1");
 });
 
@@ -228,7 +230,7 @@ test("own skills in .claude/skills can move, or stay", (t) => {
   for (const [answer, isMoved] of [["", true], ["n", false]]) {
     const box = sandbox(t);
     box.write("project/.claude/skills/mine/SKILL.md", "mine");
-    assert.equal(box.run(`||0|||${answer}||`).code, 0);
+    assert.equal(box.run(`||none|||${answer}||`).code, 0);
     assert.equal(box.read("project/.claude/skills/mine/SKILL.md"), "mine");
     assert.equal(existsSync(box.at("project/.agents/skills/mine")), isMoved);
     assert.equal(box.isLink("project/.claude/skills"), isMoved);
@@ -247,7 +249,7 @@ test("links that Git tracks are untracked after a yes, also as Windows text file
     box.git("add", ".");
     box.git("commit", "-qm", "old layout");
     // The settings are in Git already, so nothing is asked about them.
-    const { code, text } = box.run("||1|||||");
+    const { code, text } = box.run(`||${ALL_BUT_TDD}|||||`);
     assert.equal(code, 0, text);
     assert.ok(box.isLink("project/.claude/skills"));
     assert.equal(box.read("project/.claude/skills/tdd/SKILL.md"), "v1");
@@ -422,7 +424,7 @@ test("own skills that stay in .claude/skills stay in Git", (t) => {
   symlinkSync("../../.agents/skills/tdd", box.at("project/.claude/skills/tdd"));
   box.git("add", ".");
   box.git("commit", "-qm", "old layout");
-  const { code, text } = box.run("||1||n|||");
+  const { code, text } = box.run(`||${ALL_BUT_TDD}||n|||`);
   assert.equal(code, 0, text);
   // Nothing of the user's may be staged as deleted, not even until the next "git add".
   assert.match(box.git("ls-files", ".claude/skills"), /plan-task\/SKILL\.md/);
@@ -438,7 +440,7 @@ test("a tracked link to the user's own folder stays in Git", (t) => {
   symlinkSync("../tools", box.at("project/.claude/skills"));
   box.git("add", ".");
   box.git("commit", "-qm", "own link");
-  const { text } = box.run("||1||||||");
+  const { text } = box.run(`||${ALL_BUT_TDD}||||||`);
   assert.doesNotMatch(text, /Stop tracking/);
   assert.equal(box.git("ls-files", ".claude/skills").trim(), ".claude/skills");
 });
