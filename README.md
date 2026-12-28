@@ -24,26 +24,24 @@ flowchart LR
     review -->|bugs fixed| finish[finalize-task]
     finish --> report([Report for you])
     standards[[engineering-standards]] -.-> plan & build & review
-    classDef planned stroke-dasharray: 5 5
-    class build,finish planned
 ```
 
-Dashed steps are not built yet. Until then, the agent builds from the approved plan
-with the `tdd` skill.
+After you approve the plan, the other steps run on their own. They stop only for a
+real question or a risky change.
 
 | Skill | Say this | You get | |
 |---|---|---|---|
 | `plan-task` | "I want to add discounts" | Short questions, then a plan to approve | ✅ |
-| `implement-task` | "Build the plan" | One working slice at a time, tests first | 🚧 |
+| `implement-task` | "Build the plan" | One working slice at a time, tests first | ✅ |
 | `review-task` | "Review my branch" | Proven bugs fixed, everything else reported | ✅ |
-| `finalize-task` | "Finish this" | Checks, docs and a summary report | 🚧 |
+| `finalize-task` | "Is it done?" | Proof from real use, tidy docs and a summary report | ✅ |
 | `engineering-standards` | "Where should this code go?" | The rules that all the others follow | ✅ |
 | `setup-project` | "Set up this project" | Project rules in one `AGENTS.md` | 🚧 |
 
 Call one by name: `/plan-task` in Claude Code, `$plan-task` in Codex, or just ask
 for it in any of them.
 
-## 🤝 Four promises
+## 🤝 Five promises
 
 1. **Three questions at most, then it waits.** Each comes with a recommended answer,
    so "yes" is enough.
@@ -53,6 +51,8 @@ for it in any of them.
    paying for a service always needs your yes.
 4. **Your name on your work.** No AI credit in commits, pull requests or branch
    names.
+5. **Your tools stay yours.** `.agents`, `.claude` and `.codex` never enter a repo
+   until you say yes.
 
 ## 🧠 The rules in one line each
 
