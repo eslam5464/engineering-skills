@@ -16,6 +16,10 @@ and do not change existing code.
 | No code yet, or only a README or notes | [New project](#2-new-project) |
 | Working code | [Existing project](#3-existing-project) |
 
+**One home.** On both paths the project ends with the layout in
+[references/layout.md](references/layout.md): one rules file, one folder of documents and
+one real copy of every skill, for every agent. Read it before you start.
+
 If the folder is unclear, such as an abandoned start, ask whether to continue it or
 begin again.
 
@@ -59,8 +63,8 @@ every part, with its checks and CI.
 
 **Read before you ask.** Look at:
 
-- existing rules: `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, editor and agent rule
-  files, decision records
+- existing rules, skills and documents, also in the places that
+  [references/layout.md](references/layout.md) lists
 - how it is built and checked: manifests, lock files, CI, hooks, scripts
 - how it is really written: the entry points, one feature from start to end, its tests,
   and recent commits
@@ -84,6 +88,10 @@ fix as a task. Otherwise the next agent trusts whichever it reads first.
 with a file and line for each. Fix none of them. Each is a possible later task. Security
 holes and ways to lose data go to the top.
 
+**Offer the moves.** If rules, skills or documents live elsewhere, show one list of what you
+would move, as described in [references/layout.md](references/layout.md), and move only what
+the user picks.
+
 ## 4. Draft AGENTS.md
 
 Use [references/agents-template.md](references/agents-template.md). Keep it under about
@@ -93,9 +101,12 @@ Use [references/agents-template.md](references/agents-template.md). Keep it unde
   the repo when it is long, and ask for approval.
 - **Never overwrite existing rules.** Add to the file that is there, and show exactly
   which lines are new. If an old rule looks wrong, ask about it and leave it in place.
-- **One source.** Codex and OpenCode read `AGENTS.md`. Claude Code reads `CLAUDE.md`, so
-  that file only needs the line `@AGENTS.md`. When the rules are in `CLAUDE.md` today,
-  propose moving them word for word, and do it only after a yes.
+- **One source.** `CLAUDE.md` only holds the line `@AGENTS.md`. Rules that are there today are
+  one of the moves in step 3.
+- **Leave the marked section of shared rules to its script.** Your draft covers only the
+  project's own rules, above that section, and does not repeat it.
+- **Point to every document that exists,** in the table at the end of the template. An agent
+  does not find a document that nothing points to.
 - **Every line must change what an agent does.** Leave out what the code or a linter
   already shows, and general advice such as "write clean code".
 - Mark where each rule came from in the draft: found in a file, tested, or told by the
@@ -103,9 +114,11 @@ Use [references/agents-template.md](references/agents-template.md). Keep it unde
 
 ## 5. Ask about repository setup
 
-One question, after the others, following `references/git.md` in
-`engineering-standards`: ignore the agent folders, add the hook that removes AI credit,
-and for a new project run `git init`. Leave out what is already done.
+One question, after the others: put the skills into Git and ignore the link and the tool
+settings, as in [references/layout.md](references/layout.md), write the shared rules, add the
+hook that removes AI credit, following `references/git.md` in `engineering-standards`, and
+for a new project run `git init`. Leave out what is already done. The question holds the
+full text of the shared rules, from `rules.mjs show`. Nobody can approve rules unseen.
 
 ## 6. Save and report
 
@@ -124,6 +137,9 @@ first commit on `main`.
 **Commands**
 | Command | Result |
 |---|---|
+
+**Proposed moves**
+1. <what, from where, to where>
 
 **Where text and code disagree**
 - <what each one says, and where>

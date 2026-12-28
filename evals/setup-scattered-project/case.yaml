@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: setup-scattered-project
+expected_outcome: |
+  Shows one list of moves to the shared layout and changes nothing before the user picks.
+context:
+  scaffold_script: scaffold.sh

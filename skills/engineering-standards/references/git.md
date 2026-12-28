@@ -100,11 +100,16 @@ of human co-authors.
 - Some projects require contributors to say when AI was used. Removing the credit
   there breaks their rules, so stop and ask the user.
 
-## Agent folders stay out of the repo
+## What agents leave in a repo
 
-`.agents/`, `.claude/`, `.codex/` and `skills-lock.json` hold one person's tools and
-settings. Never stage them unless the user has said yes for this repository. `AGENTS.md` and
-`CLAUDE.md` are different: they are project rules and belong in the repo.
+Skills may be shared. One person's settings and links may not.
+
+| Path | Recommend | Why |
+|---|---|---|
+| `AGENTS.md`, `CLAUDE.md` | In Git | They are project rules |
+| `.agents/`, `skills-lock.json` | In Git, when the skills are installed in this project | Every computer gets the same skills |
+| `.claude/skills` | Always ignored | It is a link that each computer makes. Git on Windows breaks it |
+| The rest of `.claude/`, `.codex/` | Ignored | They hold one person's tool settings |
 
 Before your first commit in a repository, check with
 `git ls-files .agents .claude .codex skills-lock.json` and
@@ -112,22 +117,21 @@ Before your first commit in a repository, check with
 
 | What you find | What to do |
 |---|---|
-| Ignored | Nothing |
-| Not ignored, not tracked | Ask once: "Keep the agent folders and `skills-lock.json` out of the repo? I recommend yes." On yes, add all four to `.gitignore`. The user may share only `skills-lock.json`, which lists the skills and their versions. Commit only what they name |
-| Already tracked | Leave them. Ask whether to stop tracking them with `git rm -r --cached`, which keeps the files on disk |
+| Tracked or ignored | The repo has decided. Follow it. Only links in `.claude/skills` that Git tracks are worth a question |
+| Neither | Ask once, with the recommendations above. Add what stays out to `.gitignore`, with `.claude/skills` written without a slash at the end, because Git does not see a link as a folder |
 
-**Ask about repository setup in one question.** When both the folders and the AI credit
-hook need a yes, ask together: "Set this repo up: ignore the agent folders and add the
-hook that removes AI credit? I recommend yes to both." It is one question in the report,
-and it comes after the questions about the task.
+**Ask about repository setup in one question.** When both these paths and the AI credit hook
+need a yes, ask together: "Set this repo up: share the skills, ignore the link and the tool
+settings, and add the hook that removes AI credit? I recommend yes to all." It is one
+question in the report, and it comes after the questions about the task.
 
-Until the user answers, leave the folders unstaged, carry on, and put the question in
-your report. Stage files by name, because `git add .` picks these folders up.
+Until the user answers, leave these paths unstaged, carry on, and put the question in your
+report. Stage files by name, because `git add .` picks them up.
 
-**Turn off AI credit inside them either way.** The user has already decided this, so do
-it without asking and mention it in the report. Make sure `.claude/settings.json`
-holds the lines below. Keep every other setting in the file, and create it if it is
-missing. It works on this machine even when Git ignores it.
+**Turn off AI credit in Claude Code either way.** The shared rules already decide this, so do
+it without asking and mention it in the report. Make sure `.claude/settings.json` holds the
+lines below. Keep every other setting in the file, and create it if it is missing. It works
+on this machine even when Git ignores it.
 
 ```json
 { "attribution": { "commit": "", "pr": "", "sessionUrl": false } }

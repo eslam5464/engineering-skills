@@ -1,23 +1,21 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 
 import {
   OTHER_SKILLS,
   OWN_SKILLS,
-  PERSONAL_PATHS,
+  gitignoreChanges,
   installs,
   parseNumbers,
   recommendedChoices,
-  skillsFolder,
   withIgnoredPaths,
 } from "../installer/choices.mjs";
 import { closingSteps } from "../installer/closing-steps.mjs";
-import { askChoices, askToInstall } from "../installer/questions.mjs";
-import { askWhatToRemove, installedByUs, removeArgs } from "../installer/removal.mjs";
+import { installedByUs } from "../installer/on-disk.mjs";
+import { askChoices, askIsProject, askTypedYes, askYes, difference } from "../installer/questions.mjs";
+import { areNew, findSection, sharedRules, withSection } from "../skills/setup-project/scripts/rules.mjs";
 
-const ALL_OTHERS = OTHER_SKILLS.map((skill) => skill.name);
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 /** Answers questions from a list, and keeps what was asked. */
@@ -28,42 +26,35 @@ function answering(...answers) {
     assert.ok(answers.length > 0, `No answer left for: ${text}`);
     return answers.shift();
   };
-  return { ask, asked, left: answers };
+  return { ask, asked };
 }
 
+const PROJECT = { isProject: true, isRepo: true, areSettingsDecided: false };
+
 test("Enter everywhere gives the recommended choices", async () => {
-  const { ask } = answering("", "", "");
-  assert.deepEqual(await askChoices(ask, { isRepo: true }), recommendedChoices());
+  assert.deepEqual(await askChoices(answering("", "", "", "").ask, PROJECT), recommendedChoices());
 });
 
-test("one tool, and no skills by other people", async () => {
-  const { ask } = answering("1", "1", "0");
-  const choices = await askChoices(ask, { isRepo: true });
-  assert.deepEqual(choices, { agents: ["claude-code"], project: false, others: [], ignore: [] });
-  assert.equal(installs(choices).length, 1);
+test("the project is recommended, with pros and cons of both", async () => {
+  const { ask, asked } = answering("");
+  assert.equal(await askIsProject(ask, "/shop"), true);
+  assert.match(asked[0], /1\. Only in this project \(recommended\)[^]*\+ [^]*- [^]*2\. On this computer[^]*\+ [^]*- /);
+  assert.equal(await askIsProject(answering("2").ask, "/shop"), false);
 });
 
-test("a project install asks what belongs in the repo", async () => {
-  const expected = { 1: PERSONAL_PATHS, 2: [".agents/", ".claude/", ".codex/"], 3: [] };
-  for (const [answer, ignore] of Object.entries(expected)) {
-    const { ask } = answering("", "2", "", answer);
-    const choices = await askChoices(ask, { isRepo: true });
-    assert.equal(choices.project, true);
-    assert.deepEqual(choices.ignore, ignore);
-  }
-});
-
-test("--project skips the place, and outside a repo nothing is ignored", async () => {
-  const { ask, asked } = answering("", "");
-  const choices = await askChoices(ask, { project: true, isRepo: false });
-  assert.equal(asked.length, 2);
-  assert.deepEqual(choices.ignore, []);
+test("Git is asked about only where it matters", async () => {
+  const no = await askChoices(answering("1", "0", "2", "2").ask, PROJECT);
+  assert.deepEqual(no, { agents: ["claude-code"], isProject: true, others: [], shareSkills: false, shareSettings: true });
+  const decided = answering("", "", "");
+  assert.equal((await askChoices(decided.ask, { ...PROJECT, areSettingsDecided: true })).shareSettings, null);
+  const computer = answering("", "");
+  await askChoices(computer.ask, { ...PROJECT, isProject: false });
+  assert.equal(computer.asked.length, 2);
 });
 
 test("an answer that makes no sense is asked again", async () => {
-  const { ask, asked } = answering("9", "x", "1-3", "2", "3", "1", "0");
-  const choices = await askChoices(ask, { isRepo: true });
-  assert.deepEqual(choices.agents, ["codex"]);
+  const { ask, asked } = answering("9", "x", "1-3", "2", "1", "", "");
+  assert.deepEqual((await askChoices(ask, PROJECT)).agents, ["codex"]);
   assert.equal(asked.length, 7);
 });
 
@@ -75,92 +66,89 @@ test("numbers can be split by commas or spaces, in any order", () => {
 });
 
 test("a skill brings the ones it cannot work without", async () => {
-  const position = String(ALL_OTHERS.indexOf("grill-with-docs") + 1);
-  const { ask } = answering("", "", position);
-  const { others } = await askChoices(ask, { isRepo: true });
+  const position = String(OTHER_SKILLS.findIndex((skill) => skill.name === "grill-with-docs") + 1);
+  const { others } = await askChoices(answering("", position, "", "").ask, PROJECT);
   assert.deepEqual(others, ["grilling", "domain-modeling", "grill-with-docs"]);
 });
 
-test("only a clear answer decides the last question", async () => {
-  assert.equal(await askToInstall(answering("").ask), true);
-  assert.equal(await askToInstall(answering("maybe", "n").ask), false);
-  assert.equal(await askToInstall(answering("").ask, ["/home/me/.claude/skills/tdd"]), false);
-  assert.equal(await askToInstall(answering("yes").ask, ["/home/me/.claude/skills/tdd"]), true);
+test("only a clear answer decides", async () => {
+  assert.equal(await askYes(answering("").ask, "Go?"), true);
+  assert.equal(await askYes(answering("maybe", "n").ask, "Go?"), false);
+  assert.equal(await askTypedYes(answering("").ask, "Lose it?"), false);
+  assert.equal(await askTypedYes(answering("yes").ask, "Lose it?"), true);
 });
 
-test("only a computer install is global", () => {
-  assert.ok(installs(recommendedChoices()).every(({ args }) => args.includes("-g")));
-  assert.ok(installs(recommendedChoices({ project: true })).every(({ args }) => !args.includes("-g")));
+test("installs write one real copy, and only a computer install is global", () => {
+  const names = [...OWN_SKILLS, "tdd"];
+  const project = installs({ isProject: true, names });
+  assert.deepEqual(project.map(({ repo }) => repo), ["eslam5464/engineering-skills", "mattpocock/skills"]);
+  for (const { args } of project) {
+    assert.ok(args.includes("--copy") && !args.includes("-g"));
+    assert.deepEqual(args.filter((_, index) => args[index - 1] === "--agent"), ["universal"]);
+  }
+  assert.ok(installs({ isProject: false, names }).every(({ args }) => args.includes("-g")));
+});
+
+test(".gitignore follows the choices and keeps other lines", () => {
+  const shared = gitignoreChanges({ shareSkills: true, shareSettings: false });
+  assert.equal(withIgnoredPaths("dist\n.agents\nskills-lock.json\n", shared), "dist\n.claude/\n.codex/\n");
+  const alone = gitignoreChanges({ shareSkills: false, shareSettings: true });
+  assert.equal(withIgnoredPaths("dist", alone), "dist\n.claude/skills\n.agents/\nskills-lock.json\n");
+  assert.equal(withIgnoredPaths("a\r\n", { add: [".codex/"], drop: [] }), "a\r\n.codex/\r\n");
+  assert.equal(withIgnoredPaths("/.codex\n", { add: [".codex/"], drop: [] }), "/.codex\n");
 });
 
 test("the closing steps match the choices", () => {
-  const all = closingSteps(recommendedChoices());
-  assert.match(all, /sh ~\/\.agents\/skills\/engineering-standards/);
-  assert.match(all, /load the `caveman` skill/);
-
-  const claude = closingSteps({ agents: ["claude-code"], project: false, others: [], ignore: [] });
-  assert.match(claude, /sh ~\/\.claude\/skills\/engineering-standards/);
-  assert.doesNotMatch(claude, /caveman|grilling|\.codex\/|OpenCode|undefined/);
-
-  const project = closingSteps(recommendedChoices({ project: true }));
-  assert.doesNotMatch(project, /--global/);
-  assert.equal(skillsFolder({ agents: ["codex"], project: true }), ".agents/skills");
+  const project = closingSteps({ agents: ["claude-code"], isProject: true });
+  assert.match(project, /install -m 755 \.agents\/skills\/engineering-standards/);
+  assert.doesNotMatch(project, /--global|\.codex|undefined/);
+  assert.match(closingSteps({ agents: ["codex"], isProject: false }), /sh ~\/\.agents\/skills\/engineering-standards/);
 });
 
-test(".gitignore gets only the missing lines", () => {
-  assert.equal(withIgnoredPaths("dist\n.claude\n", [".claude/", ".codex/"]), "dist\n.claude\n.codex/\n");
-  assert.equal(withIgnoredPaths("dist", [".codex/"]), "dist\n.codex/\n");
-  assert.equal(withIgnoredPaths("", [".codex/"]), ".codex/\n");
-  assert.equal(withIgnoredPaths(".codex/\n", [".codex/"]), ".codex/\n");
+test("the shared rules name only installed skills", () => {
+  assert.match(sharedRules({ skills: ["caveman", "grilling"], isProject: true }), /caveman[^]*grilling[^]*link\.mjs/);
+  assert.doesNotMatch(sharedRules({ skills: [], isProject: false }), /caveman|grilling|link\.mjs|false|undefined/);
 });
 
-const INSTALLED = [
-  { name: "plan-task", source: "eslam5464/engineering-skills" },
-  { name: "engineering-standards", source: "eslam5464/engineering-skills" },
-  { name: "eli5", source: "DreambigOu/ELI5" },
-  { name: "tdd", source: "someone/else" },
-  { name: "caveman", source: null },
-  { name: "triage", source: "mattpocock/skills" },
-  { name: "bad & name", source: "eslam5464/engineering-skills" },
-];
+test("the section is found, replaced in place, and knows when it was edited", () => {
+  const text = withSection("# Shop\r\n\r\nMine.\r\n", "one\ntwo");
+  assert.match(text, /^# Shop\r\n\r\nMine\.\r\n\r\n<!-- engineering-skills:start [^]*\r\none\r\ntwo\r\n<!-- /);
+  assert.equal(findSection(text).isEdited, false);
 
-test("removal finds only what this installer adds", () => {
-  const names = installedByUs(INSTALLED).map((skill) => skill.name);
-  assert.deepEqual(names, ["plan-task", "engineering-standards", "eli5"]);
+  const edited = `${text.replace("two", "two, but mine")}After.\r\n`;
+  const section = findSection(edited);
+  assert.equal(section.isEdited, true);
+  assert.equal(areNew(section, "one\ntwo"), false);
+  assert.equal(areNew(section, "three"), true);
+
+  const kept = withSection(edited, section.body, "three");
+  assert.match(kept, /two, but mine[^]*After\.\r\n$/);
+  assert.equal(areNew(findSection(kept), "three"), false);
+  assert.throws(() => findSection(text.replace("engineering-skills:end", "")), /Add that line/);
 });
 
-test("removal needs a typed yes", async () => {
-  const ours = installedByUs(INSTALLED);
-  const situation = { hasHook: false };
-  assert.deepEqual(await askWhatToRemove(answering("3", "yes").ask, ours, situation), ["eli5"]);
-  assert.equal(await askWhatToRemove(answering("", "").ask, ours, situation), null);
-  assert.equal(await askWhatToRemove(answering("7", "1", "n").ask, ours, situation), null);
+test("the difference shows only changed lines", () => {
+  assert.equal(difference("a\nb", "a\nc"), "- b\n+ c");
 });
 
-test("removal mentions the hook only when its script goes", async () => {
-  const ours = installedByUs(INSTALLED);
-  const withStandards = answering("2", "no");
-  await askWhatToRemove(withStandards.ask, ours, { hasHook: true });
-  assert.match(withStandards.asked[1], /hook\.no-ai-credit/);
-
-  const without = answering("1", "no");
-  await askWhatToRemove(without.ask, ours, { hasHook: true });
-  assert.doesNotMatch(without.asked[1], /hook/);
-  assert.ok(removeArgs(["eli5"], false).includes("-g"));
-  assert.ok(!removeArgs(["eli5"], true).includes("-g"));
-});
-
-test("without a terminal nothing happens", () => {
-  for (const more of [[], ["--remove"]]) {
-    const script = new URL("../install.mjs", import.meta.url).pathname;
-    const result = spawnSync(process.execPath, [script, ...more], { encoding: "utf8", input: "\n\n\n" });
-    assert.equal(result.status, 1);
-    assert.match(result.stderr, /Nothing was changed/);
-  }
+test("only what this installer adds counts as ours", () => {
+  const installed = [
+    { name: "plan-task", source: "eslam5464/engineering-skills" },
+    { name: "eli5", source: "DreambigOu/ELI5" },
+    { name: "tdd", source: "someone/else" },
+    { name: "caveman", source: null },
+    { name: "triage", source: "mattpocock/skills" },
+    { name: "bad & name", source: "eslam5464/engineering-skills" },
+  ];
+  assert.deepEqual(installedByUs(installed).map((skill) => skill.name), ["plan-task", "eli5"]);
 });
 
 test("the list of our own skills is complete", () => {
   assert.deepEqual(readdirSync(new URL("../skills", import.meta.url)).sort(), OWN_SKILLS);
+});
+
+test("the package holds every file that the installer loads", () => {
+  assert.deepEqual(JSON.parse(read("package.json")).files, ["install.mjs", "installer", "skills/setup-project/scripts"]);
 });
 
 test("the README and the agent's table list the same skills", () => {

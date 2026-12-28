@@ -1,6 +1,6 @@
 # Plan: one home for skills, rules and docs in each project
 
-Status: draft
+Status: approved 2026-12-28
 Branch: feat/one-home-per-project
 Goal: in every project, any coding agent finds the same skills, rules and documents in
 one place, and one command updates them. Nothing is set up before the user has chosen it.

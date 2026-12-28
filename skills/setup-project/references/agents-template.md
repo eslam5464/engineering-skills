@@ -29,7 +29,15 @@ Delete every section that has nothing real to say. Replace every `<...>`.
 - <Risky actions in this project: shared data, public API, sign-in, paid services.>
 
 ## Documents
-- Terms: `GLOSSARY.md`. Decisions: `docs/adr/`. Plans: `docs/plans/`.
+<Only the ones that exist. Read the matching one before changing that area.>
+| Document | What it settles |
+|---|---|
+| `GLOSSARY.md` | Terms, for names in code and on screens |
+| `docs/spec.md` | <numbered requirements> |
+| `docs/adr/` | Decisions that are hard to reverse, and why |
+| `docs/plans/` | Plans of single tasks |
+
+<!-- The script writes the marked section with the shared rules below this line. -->
 ```
 
 ## Examples

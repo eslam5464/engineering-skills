@@ -1,77 +1,54 @@
-// The steps that the user does by hand, matching what was installed.
-import { TOOLS, skillsFolder } from "./choices.mjs";
+// What the user still does by hand, matching what was installed.
+import { CLAUDE } from "./choices.mjs";
 
 const CREDIT_SETTINGS = {
-  "claude-code": `~/.claude/settings.json      "attribution": { "commit": "", "pr": "", "sessionUrl": false }`,
+  [CLAUDE]: `~/.claude/settings.json      "attribution": { "commit": "", "pr": "", "sessionUrl": false }`,
   codex: `~/.codex/config.toml         commit_attribution = ""`,
 };
 
-function rules({ others }) {
-  const caveman = `- At the start of every session, load the \`caveman\` skill at level \`full\`. Use it
-  for chat only. Questions to me, plans, reports, code, docs, commits and warnings
-  stay in normal English.
-`;
-  const grilling = ` This limit also
-  applies while following the \`grilling\` skill.`;
-  return `- Use the \`plan-task\` skill before building or changing a feature, and the
-  \`review-task\` skill before a commit or pull request.
-${others.includes("caveman") ? caveman : ""}- When you need decisions from me, ask at most 3 related questions per round, each
-  with a recommended answer. Never list every question at once.${others.includes("grilling") ? grilling : ""}
-- Before creating a branch or worktree, or committing, follow references/git.md in
-  the \`engineering-standards\` skill. Name branches like feat/held-carts. Never
-  credit an AI tool in a commit, pull request or branch name.
-- Keep .agents, .claude, .codex and skills-lock.json out of every repo unless I say
-  yes for that repo. Ask me once per repo.
-- Never install a skill without asking me first.`;
-}
+const HOOK = "engineering-standards/scripts/commit-msg";
 
-function rulesFiles({ agents }) {
-  const lines = TOOLS.filter((tool) => agents.includes(tool.agent)).map(
-    (tool) => `   ${tool.name.padEnd(14)}${tool.rules}`,
-  );
-  if (agents.includes("opencode") && agents.includes("claude-code")) {
-    lines.push("                 (without that file, OpenCode reads ~/.claude/CLAUDE.md)");
-  }
-  return lines.join("\n");
-}
-
-function creditSettings({ agents }) {
+function creditSettings(agents) {
   const lines = agents.map((agent) => CREDIT_SETTINGS[agent]).filter(Boolean);
   return [...lines, `VS Code settings.json        "git.addAICoAuthor": "off"`].join("\n");
 }
 
-function hookStep(choices) {
-  const hook = `${skillsFolder(choices)}/engineering-standards/scripts/commit-msg`;
-  if (choices.project) {
-    return `3. Remove any AI credit that still gets into a commit in this project. If the
+const PROJECT_HOOK = `2. Remove any AI credit that still gets into a commit in this project. If the
    project already has a commit-msg hook, add the script to that one instead. On
    Windows, run this in Git Bash:
 
-test -e "$(git rev-parse --git-path hooks/commit-msg)" || install -m 755 ${hook} "$(git rev-parse --git-path hooks/commit-msg)"`;
-  }
-  return `3. Remove any AI credit that still gets into a commit, in every repo on this
+test -e "$(git rev-parse --git-path hooks/commit-msg)" || install -m 755 .agents/skills/${HOOK} "$(git rev-parse --git-path hooks/commit-msg)"`;
+
+const MACHINE_HOOK = `2. Remove any AI credit that still gets into a commit, in every repo on this
    machine. This needs Git 2.54 or newer, so check \`git --version\` first. Older
    versions ignore it, and the hook has to be copied into each repo instead:
 
 git config --global hook.no-ai-credit.event commit-msg
-git config --global hook.no-ai-credit.command "sh ${hook}"`;
-}
+git config --global hook.no-ai-credit.command "sh ~/.agents/skills/${HOOK}"`;
 
-/** Writes the three closing steps for these choices. */
-export function closingSteps(choices) {
+const PROJECT_NEXT = `3. Look at the changes and commit them.
+
+On another computer, after \`git pull\`, connect Claude Code to the skills once:
+
+node .agents/skills/setup-project/scripts/link.mjs
+
+Then tell your agent: "Set up this project". It writes the project's own rules and
+documents, and offers to move the ones that live in other places.`;
+
+const MACHINE_NEXT = `3. In each project, tell your agent: "Set up this project". It adds the shared rules
+   to AGENTS.md, and offers to move rules and documents that live in other places.`;
+
+/** Writes the closing steps for these choices. */
+export function closingSteps({ agents, isProject }) {
   return `
 Three steps are left for you.
 
-1. Add these lines to the global instructions of each tool you use:
+1. Turn off AI credit in the tools you use:
 
-${rulesFiles(choices)}
+${creditSettings(agents)}
 
-${rules(choices)}
+${isProject ? PROJECT_HOOK : MACHINE_HOOK}
 
-2. Turn off AI credit in the tools you use:
-
-${creditSettings(choices)}
-
-${hookStep(choices)}
+${isProject ? PROJECT_NEXT : MACHINE_NEXT}
 `;
 }

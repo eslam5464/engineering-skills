@@ -14,10 +14,12 @@ export const OWN_SKILLS = [
   "setup-project",
 ];
 
+export const CLAUDE = "claude-code";
+
 export const TOOLS = [
-  { agent: "claude-code", name: "Claude Code", rules: "~/.claude/CLAUDE.md" },
-  { agent: "codex", name: "Codex", rules: "~/.codex/AGENTS.md" },
-  { agent: "opencode", name: "OpenCode", rules: "~/.config/opencode/AGENTS.md" },
+  { agent: CLAUDE, name: "Claude Code" },
+  { agent: "codex", name: "Codex" },
+  { agent: "opencode", name: "OpenCode" },
 ];
 
 export const OTHER_SKILLS = [
@@ -38,20 +40,27 @@ export const OTHER_SKILLS = [
   { name: "eli5", repo: "dreambigou/eli5", use: "explaining to anyone" },
 ];
 
-/** What a project install may leave in the repo. Git ignores or shares these. */
-export const PERSONAL_PATHS = [".agents/", ".claude/", ".codex/", "skills-lock.json"];
+/** What holds the skills of a project. */
+export const SKILL_PATHS = [".agents/", "skills-lock.json"];
+/** What holds one person's tool settings. */
+export const SETTINGS_PATHS = [".claude/", ".codex/"];
+/** The link for Claude Code. Without a slash at the end, because Git sees no folder. */
+export const LINK_PATH = ".claude/skills";
 
 /**
  * The answers when the user presses Enter everywhere or passes --yes.
  *
- * Outside a Git repo there is no .gitignore to write.
+ * @returns {{ agents: string[], isProject: boolean, others: string[], shareSkills: boolean,
+ *   shareSettings: boolean }} `others` names skills by other people. The last two tell what
+ *   goes into Git, and mean nothing outside a project.
  */
-export function recommendedChoices({ project = false, isRepo = true } = {}) {
+export function recommendedChoices({ isProject = true } = {}) {
   return {
     agents: TOOLS.map((tool) => tool.agent),
-    project,
+    isProject,
     others: OTHER_SKILLS.map((skill) => skill.name),
-    ignore: project && isRepo ? PERSONAL_PATHS : [],
+    shareSkills: true,
+    shareSettings: false,
   };
 }
 
@@ -87,52 +96,48 @@ export function withNeededSkills(names) {
 /**
  * Lists the installs to run, one per source repo, our own first.
  *
- * @param {{ agents: string[], project: boolean, others: string[], shared?: boolean }} choices
- *   `shared` also fills `.agents/skills` when only Claude Code was chosen.
- * @param {{ copy?: boolean, ownSource?: string }} options `copy` avoids symbolic
- *   links. `ownSource` replaces our repo in tests.
+ * They write real files to .agents/skills only. Codex and OpenCode read that folder, and
+ * `link.mjs` connects Claude Code to it.
+ *
+ * @param {{ isProject: boolean, names: string[], ownSource?: string }} what `names` are
+ *   the skills to install or update. `ownSource` replaces our repo in tests.
  * @returns {{ repo: string, skills: string[], args: string[] }[]} `args` go to npx.
  */
-export function installs(choices, { copy = false, ownSource = OWN_REPO } = {}) {
-  const byRepo = new Map([[ownSource, ["*"]]]);
-  for (const skill of OTHER_SKILLS) {
-    if (choices.others.includes(skill.name)) {
-      byRepo.set(skill.repo, [...(byRepo.get(skill.repo) ?? []), skill.name]);
-    }
+export function installs({ isProject, names, ownSource = OWN_REPO }) {
+  const byRepo = new Map();
+  const all = [...OWN_SKILLS.map((name) => ({ name, repo: ownSource })), ...OTHER_SKILLS];
+  for (const { name, repo } of all) {
+    if (names.includes(name)) byRepo.set(repo, [...(byRepo.get(repo) ?? []), name]);
   }
 
   return [...byRepo].map(([repo, skills]) => {
-    const args = ["-y", INSTALLER, "add", repo, "-y"];
-    if (!choices.project) args.push("-g");
+    const args = ["-y", INSTALLER, "add", repo, "-y", "--copy", "--agent", "universal"];
+    if (!isProject) args.push("-g");
     for (const skill of skills) args.push("--skill", skill);
-    for (const agent of choices.agents) args.push("--agent", agent);
-    if (choices.shared) args.push("--agent", "universal");
-    if (copy) args.push("--copy");
     return { repo, skills, args };
   });
 }
 
 /**
- * Tells whether a project's `.claude` folder goes into Git.
+ * Lists what Git should ignore and what it should stop ignoring.
  *
- * It then needs real files, because Git on Windows turns links into text files.
+ * @param {{ shareSkills: boolean, shareSettings: boolean | null }} choices
+ *   `shareSettings` is null when the repo has already decided about them.
  */
-export function isCommitted({ project, ignore }) {
-  return project && !ignore.includes(".claude/");
+export function gitignoreChanges({ shareSkills, shareSettings }) {
+  const add = shareSettings === false ? [...SETTINGS_PATHS] : [LINK_PATH];
+  if (!shareSkills) add.push(...SKILL_PATHS);
+  return { add, drop: shareSkills ? SKILL_PATHS : [] };
 }
 
-/** Gives the folder that holds the skills. Claude Code alone has its own. */
-export function skillsFolder({ agents, project, shared = false }) {
-  const isClaudeAlone = agents.length === 1 && agents[0] === "claude-code" && !shared;
-  const folder = isClaudeAlone ? ".claude/skills" : ".agents/skills";
-  return project ? folder : `~/${folder}`;
-}
-
-/** Gives the .gitignore text with the missing paths added at the end. */
-export function withIgnoredPaths(text, paths) {
-  const lines = text.split(/\r?\n/).map((line) => line.trim());
-  const missing = paths.filter((path) => !lines.includes(path) && !lines.includes(path.replace(/\/$/, "")));
-  if (missing.length === 0) return text;
-  const start = text === "" || text.endsWith("\n") ? text : `${text}\n`;
-  return `${start}${missing.join("\n")}\n`;
+/** Gives the .gitignore text with the changes made. Other lines stay as they are. */
+export function withIgnoredPaths(text, { add, drop }) {
+  const bare = (line) => line.trim().replace(/^\//, "").replace(/\/$/, "");
+  const newline = text.includes("\r\n") ? "\r\n" : "\n";
+  const lines = text.split(/\r?\n/);
+  const kept = lines.filter((line) => !drop.some((path) => bare(path) === bare(line)));
+  const missing = add.filter((path) => !kept.some((line) => bare(line) === bare(path)));
+  if (missing.length === 0) return kept.length === lines.length ? text : kept.join(newline);
+  const start = kept.join(newline).trimEnd();
+  return `${start}${start === "" ? "" : newline}${missing.join(newline)}${newline}`;
 }

@@ -12,9 +12,9 @@ Works in **Claude Code**, **Codex** and **OpenCode**.
 npx skills add eslam5464/engineering-skills
 ```
 
-Then open your project and say: **"Set up this project"**.
+Then open your project and say: **"Set up this project"**. It asks you about the rest.
 
-[Install](#-install) · [The loop](#-the-loop) · [What comes with it](#-what-comes-with-it) ·
+[Install](#-install) · [The loop](#-the-loop) · [One home](#-one-home) · [What comes with it](#-what-comes-with-it) ·
 [When something is off](#-when-something-is-off) · [License](#-license)
 
 ## 🔁 The loop
@@ -57,8 +57,24 @@ for it in any of them.
    paying for a service always needs your yes.
 4. **Your name on your work.** No AI credit in commits, pull requests or branch
    names.
-5. **Your tools stay yours.** Nothing is installed without your yes, and `.agents`,
-   `.claude`, `.codex` and `skills-lock.json` stay out of a repo until you agree.
+5. **Nothing behind your back.** No skill is installed, no file is moved and nothing goes
+   into Git before you say yes.
+
+## 🏠 One home
+
+*One place for every rule, skill and document, whichever agent you use.*
+
+```text
+AGENTS.md         the only rules file
+CLAUDE.md         one line: @AGENTS.md
+GLOSSARY.md       terms
+docs/             spec, screens, architecture, decisions, plans
+.agents/skills/   the only real copy of every skill
+.claude/skills    a link to it, made on each computer, never in Git
+```
+
+Change a rule or a skill once, and Claude Code, Codex and OpenCode all have it. In an
+existing project, `setup-project` shows what it would move, and you pick.
 
 ## 🧠 The rules in one line each
 
@@ -75,35 +91,40 @@ Your project's own `AGENTS.md` always beats these rules.
 
 ## ⚡ Install
 
-*Quick for a first try. Full for daily use.*
+*Short, or everything in one go. Both end with the same project.*
 
-| | Quick | Full |
+| | Short | Everything |
 |---|---|---|
 | Command | `npx skills add eslam5464/engineering-skills` | `npx github:eslam5464/engineering-skills` |
-| You get | The six skills above | The same, plus the skills by other people that you pick |
-| It asks | Which skills, which tools, project or computer | That, and what belongs in your repo |
-| A missing skill | The agent asks you when it needs one | You choose at the start |
-| Remove | `npx skills remove` | The same command with `--remove` |
+| Asks at once | Which skills, which tools, project or computer | Also skills by other people, Git, and the shared rules |
+| The rest | "Set up this project" asks for it | Nothing left but the project's own rules and documents |
 
-Take all six skills, because they rely on each other. Both ways need Node.js 22.20 or
-newer. While this repo is private, they also need a GitHub login that can read it.
+With the short command, take all six skills, because they rely on each other. Both need
+Node.js 22.20 or newer.
 
-**The full command** installs only after you say yes. Run it again to update.
+### Project or computer?
 
-| Option | Use it when |
+| | Only this project (recommended) | This computer |
+|---|---|---|
+| 👍 | Everyone who clones it has the same versions. Each project can be customised | One update for all projects. No skill files in your repos |
+| 👎 | You update each project on its own | Versions can differ between computers, and other people do not get them |
+
+### Later
+
+Run these in the project, after `npx github:eslam5464/engineering-skills`:
+
+| Option | What it does |
 |---|---|
-| `--project` | You want the skills only in the current project |
-| `--remove` | You want to remove skills that this command installed. Add `--project` for the ones in a project |
-| `--yes` | A script runs it, so nobody can answer. It accepts every recommended answer. With `--remove` it removes everything that this command installed |
-| `--dry-run` | You want to see the commands first |
-| `--copy` | Your system cannot create symbolic links, as on some Windows setups |
+| `--update` | Updates every skill for every tool. Asks before it replaces a skill or a rule that you changed |
+| `--link` | Connects Claude Code to the skills after cloning. Without network: `node .agents/skills/setup-project/scripts/link.mjs` |
+| `--remove` | Removes skills that came from this command, never your own, after you type yes |
+| `--project`, `--global` | Skips the question about the place |
+| `--yes` | For scripts. Accepts every recommended answer |
+| `--dry-run` | Shows what would happen |
 
-At the end it prints three short steps for you to do once, and never edits those files
-itself:
-
-1. Lines for your global instructions.
-2. Settings that turn off AI credit.
-3. A Git hook that removes any credit that is left.
+**Your own text is safe.** The shared rules sit in one marked section of `AGENTS.md`, and
+everything outside it stays as it is. A skill of yours with the same name is replaced only
+after you type yes.
 
 ## 🧰 What comes with it
 
@@ -127,25 +148,17 @@ read what changed when you update.
 **Missing one?** The agent asks you before it installs a skill. If you say no, it works
 without it, tells you so, and asks again in the next task that needs it.
 
-**Removing:** `--remove` lists only the skills that came from this command, never your own.
-It asks for a typed yes, and also removes the machine-wide commit hook when its script goes.
-
-**Sharing skills through a repo?** They are installed as real files, not links, because Git
-on Windows turns committed links into text files that no tool can load.
-
-**Your own skills are safe.** If one of yours has the same name, installing warns you and
-needs a typed yes, and removing leaves it alone.
-
 <details>
 <summary><b>Left out on purpose</b></summary>
 
 - `implement` and `code-review` from mattpocock/skills do the same jobs as the skills
   here, and an agent would have to guess between them.
 - `graphify` asks to be used for every codebase question and installs Python
-  packages. Add it only to a large or unfamiliar project, from inside that project:
+  packages. `setup-project` offers it for a very large project. To add it yourself, from
+  inside that project:
 
   ```bash
-  npx skills add graphify-labs/graphify --skill graphify -a claude-code -a codex -a opencode -y
+  npx skills add graphify-labs/graphify --skill graphify --agent universal --copy
   ```
 
 </details>
@@ -154,12 +167,13 @@ needs a typed yes, and removing leaves it alone.
 
 | You see | Try |
 |---|---|
-| The agent ignores a skill | Call it by name. Then check that the global instructions are in place |
+| The agent ignores a skill | Call it by name. Then check that `AGENTS.md` has the section "How agents work here" |
+| Claude Code finds no skills after cloning | Make the link: `node .agents/skills/setup-project/scripts/link.mjs` |
 | A skill appears twice in Codex | Delete the older copy in `~/.codex/skills` |
 | AI credit in a commit | Check that `git --version` is 2.54 or newer. Older versions ignore the machine-wide hook |
 | `npx` cannot find the repo | Sign in to GitHub on this machine: `gh auth login` |
 | `npx github:` still runs an old version | Empty its saved copies: `npm cache npx rm`, with npm 11 or newer. With an older npm, delete the `_npx` folder inside the path that `npm config get cache` prints |
-| Skills work on Linux but not in a Windows clone | Git turned committed links into text files. Run the full command again there |
+| Skills work on Linux but not in a Windows clone | Git turned committed links into text files. Run the command with `--link`, and stop tracking `.claude/skills` |
 
 ## 🛠️ Change something
 

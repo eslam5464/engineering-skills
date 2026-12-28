@@ -13,9 +13,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
       - run: python3 scripts/check.py
       - run: python3 tests/commit_msg_test.py
       - name: Python imports names, never modules
         run: "! git grep -nE '^[[:space:]]*(lazy )?import ' -- '*.py'"
-      - run: node --test tests/install.test.mjs tests/install-end-to-end.test.mjs
+      - run: node --test tests/*.test.mjs
       - run: node install.mjs --yes --dry-run
