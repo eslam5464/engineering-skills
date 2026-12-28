@@ -16,8 +16,8 @@ Collect these before any review starts:
 - **Requirements:** the approved plan, the issue, or the user's own words.
 - **Diff:** against the branch it will merge into, plus uncommitted and new files.
 - **Rules:** `AGENTS.md`, `CLAUDE.md` and the decision records for that area. Files
-  from `.agents/`, `.claude/` or `.codex/` in the diff are a finding, unless the user
-  or the project agreed to share them.
+  from `.agents/`, `.claude/` or `.codex/`, or `skills-lock.json`, in the diff are a
+  finding, unless the user or the project agreed to share them.
 - **Standards:** load the `engineering-standards` skill by name and follow its
   loading table. If it is not installed, say so in the report and continue.
 
@@ -54,6 +54,8 @@ It checks, in this order:
    half-saved data.
 5. Project rules, then `engineering-standards`.
 6. Tests: would they fail if the behavior broke?
+7. Screens, when the change affects them: compare screenshots of the real result with the
+   approved look, as described in `references/screens.md` of `engineering-standards`.
 
 ## 4. Structure review
 
@@ -64,8 +66,8 @@ Use the rubric in the `thermo-nuclear-code-quality-review` skill. It is marked f
 users to start, so do not call it as a skill. Read its `SKILL.md` from the
 installed skills folder and hand it to a second fresh read-only agent. If the
 project restricts when that review may run, follow the project. If it is not
-installed, use the design rules in `engineering-standards`, and name the missing
-skill in the report.
+installed, ask as described in `references/missing-skills.md` of `engineering-standards`.
+After a no, use the design rules there.
 
 That rubric is demanding on purpose. Treat its approval bar as advice: its findings
 never block a task and are never applied without the user.

@@ -1,52 +1,36 @@
 #!/usr/bin/env node
-// Installs these skills, and the ones they rely on, for Claude Code, Codex and OpenCode.
+// Asks what to install or remove, then does it for Claude Code, Codex and OpenCode.
 import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 
-const INSTALLER = "skills@1.12.2";
-const AGENTS = ["claude-code", "codex", "opencode"];
+import { installs, recommendedChoices, withIgnoredPaths } from "./installer/choices.mjs";
+import { closingSteps } from "./installer/closing-steps.mjs";
+import { askChoices, askToInstall, summary } from "./installer/questions.mjs";
+import {
+  HOOK_SECTION,
+  HOOK_SKILL,
+  afterRemoval,
+  askWhatToRemove,
+  installedByUs,
+  listArgs,
+  removeArgs,
+} from "./installer/removal.mjs";
+
 const MIN_NODE = [22, 20];
 
-const SOURCES = [
-  { repo: process.env.ENGINEERING_SKILLS_SOURCE ?? "eslam5464/engineering-skills", skills: ["*"] },
-  {
-    repo: "mattpocock/skills",
-    skills: ["tdd", "grilling", "grill-with-docs", "domain-modeling", "diagnosing-bugs", "handoff"],
-  },
-  { repo: "cursor/plugins", skills: ["thermo-nuclear-code-quality-review"] },
-  { repo: "juliusbrussee/caveman", skills: ["caveman"] },
-  { repo: "dreambigou/eli5", skills: ["eli5"] },
-];
+class StoppedError extends Error {}
 
-const GLOBAL_RULES = `- Use the \`plan-task\` skill before building or changing a feature, and the
-  \`review-task\` skill before a commit or pull request.
-- At the start of every session, load the \`caveman\` skill at level \`full\`. Use it
-  for chat only. Questions to me, plans, reports, code, docs, commits and warnings
-  stay in normal English.
-- When you need decisions from me, ask at most 3 related questions per round, each
-  with a recommended answer. Never list every question at once. This limit also
-  applies while following the \`grilling\` skill.
-- Before creating a branch or worktree, or committing, follow references/git.md in
-  the \`engineering-standards\` skill. Name branches like feat/held-carts. Never
-  credit an AI tool in a commit, pull request or branch name.
-- Keep .agents, .claude and .codex out of every repo unless I say yes for that repo.
-  Ask me once per repo.`;
+/** Runs npx. Windows needs a shell for npx.cmd, so arguments must be constants or checked names. */
+function spawnNpx(args, options) {
+  return process.platform === "win32"
+    ? spawnSync(["npx", ...args].join(" "), { ...options, shell: true })
+    : spawnSync("npx", args, options);
+}
 
-const TOOL_SETTINGS = `~/.claude/settings.json      "attribution": { "commit": "", "pr": "", "sessionUrl": false }
-~/.codex/config.toml         commit_attribution = ""
-VS Code settings.json        "git.addAICoAuthor": "off"`;
-
-const HOOK_COMMANDS = `git config --global hook.no-ai-credit.event commit-msg
-git config --global hook.no-ai-credit.command "sh ~/.agents/skills/engineering-standards/scripts/commit-msg"`;
-
-/** Runs npx. Windows needs a shell for npx.cmd, and every argument is a constant. */
 function runNpx(args) {
-  const options = { stdio: "inherit" };
-  const result =
-    process.platform === "win32"
-      ? spawnSync(["npx", ...args].join(" "), { ...options, shell: true })
-      : spawnSync("npx", args, options);
-  return result.status === 0;
+  return spawnNpx(args, { stdio: "inherit" }).status === 0;
 }
 
 function nodeIsTooOld() {
@@ -54,9 +38,135 @@ function nodeIsTooOld() {
   return major < MIN_NODE[0] || (major === MIN_NODE[0] && minor < MIN_NODE[1]);
 }
 
-function main() {
+function isInGitRepo() {
+  return spawnSync("git", ["rev-parse", "--git-dir"], { stdio: "ignore" }).status === 0;
+}
+
+function ignorePaths(paths) {
+  if (paths.length === 0) return;
+  const before = existsSync(".gitignore") ? readFileSync(".gitignore", "utf8") : "";
+  const after = withIgnoredPaths(before, paths);
+  if (after !== before) writeFileSync(".gitignore", after);
+}
+
+/**
+ * Lets `work` ask questions in the terminal.
+ *
+ * Throws StoppedError when the user closes the input, because the pending question
+ * would otherwise never be answered.
+ */
+async function withTerminal(work) {
+  const terminal = createInterface({ input: process.stdin, output: process.stdout });
+  const closed = new Promise((_, reject) => {
+    terminal.once("close", () => reject(new StoppedError()));
+  });
+  closed.catch(() => {}); // Closing after the last answer is not an error.
+  const ask = (text) => Promise.race([terminal.question(text), closed]);
+  try {
+    return await work(ask);
+  } finally {
+    terminal.close();
+  }
+}
+
+/** Asks what to install. Gives null when the user says no at the end. */
+function askUser(options) {
+  return withTerminal(async (ask) => {
+    const choices = await askChoices(ask, { project: options.project, isRepo: isInGitRepo() });
+    console.log(summary(choices, installs(choices, options)));
+    return (await askToInstall(ask)) ? choices : null;
+  });
+}
+
+async function install(options) {
+  const choices = options.yes ? recommendedChoices({ project: options.project }) : await askUser(options);
+  if (choices === null) {
+    console.log("Nothing was installed.");
+    return 0;
+  }
+
+  const commands = installs(choices, options);
+  if (options["dry-run"]) {
+    for (const { args } of commands) console.log(`npx ${args.join(" ")}`);
+    if (choices.ignore.length > 0) console.log(`Adds to .gitignore: ${choices.ignore.join(", ")}`);
+  } else {
+    const failed = commands.filter(({ args }) => !runNpx(args)).map(({ repo }) => repo);
+    ignorePaths(choices.ignore);
+    if (failed.length > 0) {
+      console.error(`\nNot installed: ${failed.join(", ")}. Fix the error above and run this again.`);
+      return 1;
+    }
+  }
+  console.log(closingSteps(choices));
+  return 0;
+}
+
+/** Lists the installed skills, or gives null when that fails. */
+function listInstalled(project) {
+  const result = spawnNpx(listArgs(project), { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+  return result.status === 0 ? JSON.parse(result.stdout) : null;
+}
+
+function hasMachineHook() {
+  const args = ["config", "--global", "--get-regexp", `^${HOOK_SECTION.replace(".", "\\.")}\\.`];
+  return spawnSync("git", args, { stdio: "ignore" }).status === 0;
+}
+
+async function remove(options) {
+  const place = options.project ? "in this project" : "on this computer";
+  const installed = listInstalled(options.project);
+  if (installed === null) {
+    console.error("Could not list the installed skills. Nothing was removed.");
+    return 1;
+  }
+  const ours = installedByUs(installed, options.ownSource);
+  if (ours.length === 0) {
+    const hint = options.project ? "Without --project it looks on this computer." : "Add --project to look in this project.";
+    console.log(`No skills from this repo's installer were found ${place}. ${hint}`);
+    return 0;
+  }
+
+  const hasHook = !options.project && hasMachineHook();
+  const names = options.yes
+    ? ours.map((skill) => skill.name)
+    : await withTerminal((ask) => askWhatToRemove(ask, ours, { hasHook }));
+  if (names === null) {
+    console.log("Nothing was removed.");
+    return 0;
+  }
+
+  const args = removeArgs(names, options.project);
+  const removesHook = hasHook && names.includes(HOOK_SKILL);
+  if (options["dry-run"]) {
+    if (removesHook) console.log(`git config --global --remove-section ${HOOK_SECTION}`);
+    console.log(`npx ${args.join(" ")}`);
+    return 0;
+  }
+  // The hook goes first. Without its script Git would refuse every commit.
+  if (removesHook && spawnSync("git", ["config", "--global", "--remove-section", HOOK_SECTION]).status !== 0) {
+    console.error(`Could not remove the Git setting ${HOOK_SECTION}. Nothing was removed.`);
+    return 1;
+  }
+  runNpx(args);
+
+  // The tool reports success even when it removed nothing, so look again.
+  const left = installedByUs(listInstalled(options.project) ?? installed, options.ownSource).filter((skill) =>
+    names.includes(skill.name),
+  );
+  if (left.length > 0) {
+    console.error(`\nStill installed: ${left.map((skill) => skill.name).join(", ")}. See the error above.`);
+    return 1;
+  }
+  console.log(afterRemoval(names, options.project));
+  return 0;
+}
+
+async function main() {
   const { values } = parseArgs({
     options: {
+      yes: { type: "boolean", short: "y", default: false },
+      remove: { type: "boolean", default: false },
+      project: { type: "boolean", default: false },
       copy: { type: "boolean", default: false },
       "dry-run": { type: "boolean", default: false },
     },
@@ -65,44 +175,20 @@ function main() {
     console.error(`Node.js ${MIN_NODE.join(".")} or newer is needed. This is ${process.versions.node}.`);
     return 1;
   }
-
-  const failed = [];
-  for (const { repo, skills } of SOURCES) {
-    const args = ["-y", INSTALLER, "add", repo, "-g", "-y"];
-    for (const skill of skills) args.push("--skill", skill);
-    for (const agent of AGENTS) args.push("--agent", agent);
-    if (values.copy) args.push("--copy");
-    if (values["dry-run"]) console.log(`npx ${args.join(" ")}`);
-    else if (!runNpx(args)) failed.push(repo);
-  }
-  if (failed.length > 0) {
-    console.error(`\nNot installed: ${failed.join(", ")}. Fix the error above and run this again.`);
+  if (!values.yes && !process.stdin.isTTY) {
+    console.error("Nothing was changed, because nobody can answer the questions here.");
+    console.error("Run this in a terminal, or add --yes to accept every recommended answer.");
     return 1;
   }
 
-  console.log(`
-Three steps are left for you.
-
-1. Add these lines to the global instructions of each tool you use:
-
-   Claude Code   ~/.claude/CLAUDE.md
-   Codex         ~/.codex/AGENTS.md
-   OpenCode      ~/.config/opencode/AGENTS.md
-                 (without that file, OpenCode reads ~/.claude/CLAUDE.md)
-
-${GLOBAL_RULES}
-
-2. Turn off AI credit in the tools you use:
-
-${TOOL_SETTINGS}
-
-3. Remove any AI credit that still gets into a commit, in every repo on this
-   machine. This needs Git 2.54 or newer, so check \`git --version\` first. Older
-   versions ignore it, and the hook has to be copied into each repo instead:
-
-${HOOK_COMMANDS}
-`);
-  return 0;
+  const options = { ...values, ownSource: process.env.ENGINEERING_SKILLS_SOURCE };
+  return values.remove ? remove(options) : install(options);
 }
 
-process.exitCode = main();
+try {
+  process.exitCode = await main();
+} catch (error) {
+  if (!(error instanceof StoppedError) && error.name !== "AbortError") throw error;
+  console.log("\nStopped. Nothing was changed.");
+  process.exitCode = 130;
+}

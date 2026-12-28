@@ -17,4 +17,5 @@ jobs:
       - run: python3 tests/commit_msg_test.py
       - name: Python imports names, never modules
         run: "! git grep -nE '^[[:space:]]*(lazy )?import ' -- '*.py'"
-      - run: node install.mjs --dry-run
+      - run: node --test tests/install.test.mjs
+      - run: node install.mjs --yes --dry-run

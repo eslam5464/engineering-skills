@@ -39,7 +39,8 @@ another agent is a claim, not a result. Questions for the user always come from 
 
 ## 3. Build one step at a time
 
-Load the `tdd` skill by name. **One change to it:** the tests in the approved plan
+Load the `tdd` skill by name. If it is missing, ask as described in
+`references/missing-skills.md` of `engineering-standards`. **One change to it:** the tests in the approved plan
 are already agreed, so do not ask the user to confirm them again.
 
 For each step in the plan, in order:
@@ -53,7 +54,9 @@ For each step in the plan, in order:
 6. Commit the step by the Git rules, and mark it done in the plan. Commit to the
    task branch only, and never push unless the user asked.
 
-If a change cannot be tested first, such as a layout, say how you checked it.
+If a change cannot be tested first, such as a layout, say how you checked it. For a step
+that changes a screen, follow `references/screens.md` in `engineering-standards`: build to
+the approved look, and look at a screenshot before you commit.
 
 ## 4. Know when to stop
 

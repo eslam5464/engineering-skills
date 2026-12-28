@@ -3,7 +3,7 @@
 Status: approved 2026-12-28
 Branch: feat/ask-before-install
 Goal: nothing is installed before the user has chosen it, neither by the install
-command nor by an agent during work.
+command nor by an agent during work. What was installed can be removed again.
 
 # Part 1: to approve
 
@@ -23,9 +23,17 @@ command nor by an agent during work.
    skill, its source and what it is for, and recommends an answer.
 8. After a yes it installs that one skill and uses it right away. After a no it works
    without it, says so in the report, and asks again in the next task that needs it.
+9. `--remove` lists only the skills that came from this installer, asks which to remove,
+   and removes them after a typed yes. The user's own skills are never listed. The
+   machine-wide commit hook is removed with the skill that holds its script, because Git
+   would otherwise refuse every commit.
+10. When a change affects a screen, `plan-task`, `implement-task` and `review-task` use
+    `frontend-design`. A project that has a look keeps it.
+11. A new screen or a redesign is approved with the plan, in words and one mockup. The
+    review compares screenshots of the result with it.
 
 ## Not included
-- Removing skills. `npx skills remove` does that.
+- Undoing the steps that the user did by hand. The command names them.
 - Remembering choices between runs of the install command.
 
 ## Decisions
@@ -35,15 +43,19 @@ command nor by an agent during work.
 | Choose skills by other people, tools and place | | you |
 | Ask again each time after a no | | you |
 | "Each time" means once per task | Three questions in one task would be noise | you |
+| The project's look wins over `frontend-design` | One new button must not restyle an app | you |
+| Words and one mockup before code | You see it before it is built | you |
 | `skills-lock.json` is asked about like the agent folders | It may be shared or personal | you |
 
 ## Steps in short
 1. The install command asks, shows the list and installs after a yes.
 2. The closing steps match the choices.
 3. The skills ask about a missing skill.
+4. The same command removes what it installed.
+5. Screens are designed and approved before they are built.
 
 ## Stops
-- None. No stored data, public API or paid service is touched.
+- None for the builder. The command itself asks before it deletes anything.
 
 ## Not proven
 - Windows. Codex and OpenCode in a full session.
@@ -78,8 +90,17 @@ command nor by an agent during work.
 3. **Ask during work**
    - Files: `missing-skills.md`, `plan-task`, `implement-task`, `review-task`,
      `setup-project`, `git.md`, `README.md`, one case in `evals/`
-   - Tests: `scripts/check.py` compares the table with the list in `install.mjs`
+   - Tests: `tests/install.test.mjs` compares the table, the README and the installer
    - Covers requirements: 7, 8
+4. **Remove**
+   - Files: `installer/removal.mjs`, `install.mjs`, `tests/install.test.mjs`
+   - Tests: a skill with our name from another source and one without a source stay; some,
+     all, no, no terminal; the hook setting goes only with `engineering-standards`
+   - Covers requirements: 9
+5. **Screens**
+   - Files: `references/screens.md`, the three skills, `setup-project`, the installer list
+   - Tests: an agent run that adds one button to a project with a look
+   - Covers requirements: 10, 11
 
 ## Defaults used
 - Plain numbered questions in the terminal, answered with numbers such as `1,3`.

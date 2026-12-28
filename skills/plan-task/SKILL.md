@@ -38,8 +38,9 @@ conflict is your first question.
 
 ## 3. Interview in short rounds
 
-Load the `grilling` and `domain-modeling` skills by name for the method. If they
-are missing, continue with the rules here. **Where they differ, these win:**
+Load the `grilling` and `domain-modeling` skills by name for the method. If one is
+missing, ask as described in `references/missing-skills.md` of `engineering-standards`.
+**Where they differ from this page, these win:**
 
 - **At most three questions per round**, all about one topic. Stop and wait for the
   answers. `grilling` says to ask everything that is open now. Do not: ask the
@@ -74,6 +75,10 @@ or a new service, compare two or three real options inside a question. Say which
 you would choose, why, and what it costs. Offer a decision record only when it is
 hard to reverse, surprising later, and a real trade-off.
 
+**When the change affects what the user sees,** follow `references/screens.md` in
+`engineering-standards`. A new screen or a redesign needs its look in words and one
+mockup, approved with the plan. In a project that already has a look, that look stays.
+
 ## 5. Write the plan
 
 Save it where the project keeps plans, or in `docs/plans/<short-name>.md`. The
@@ -104,6 +109,9 @@ Goal: <who gets what, in one or two sentences>
 | Decision | Why | Decided by |
 |---|---|---|
 | | | you / delegated / project rule |
+
+## Look
+<only when a screen changes: the look in words, and the path of the mockup>
 
 ## Steps in short
 1. <what works after this step>

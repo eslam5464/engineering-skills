@@ -102,17 +102,18 @@ of human co-authors.
 
 ## Agent folders stay out of the repo
 
-`.agents/`, `.claude/` and `.codex/` hold one person's tools and settings. Never
-stage them unless the user has said yes for this repository. `AGENTS.md` and
+`.agents/`, `.claude/`, `.codex/` and `skills-lock.json` hold one person's tools and
+settings. Never stage them unless the user has said yes for this repository. `AGENTS.md` and
 `CLAUDE.md` are different: they are project rules and belong in the repo.
 
 Before your first commit in a repository, check with
-`git ls-files .agents .claude .codex` and `git check-ignore .agents .claude .codex`:
+`git ls-files .agents .claude .codex skills-lock.json` and
+`git check-ignore .agents/ .claude/ .codex/ skills-lock.json`:
 
 | What you find | What to do |
 |---|---|
 | Ignored | Nothing |
-| Not ignored, not tracked | Ask once: "Keep the agent folders out of the repo? I recommend yes." On yes, add the three folders to `.gitignore`. On no, commit only what the user names |
+| Not ignored, not tracked | Ask once: "Keep the agent folders and `skills-lock.json` out of the repo? I recommend yes." On yes, add all four to `.gitignore`. The user may share only `skills-lock.json`, which lists the skills and their versions. Commit only what they name |
 | Already tracked | Leave them. Ask whether to stop tracking them with `git rm -r --cached`, which keeps the files on disk |
 
 **Ask about repository setup in one question.** When both the folders and the AI credit

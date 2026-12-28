@@ -52,8 +52,8 @@ for it in any of them.
    paying for a service always needs your yes.
 4. **Your name on your work.** No AI credit in commits, pull requests or branch
    names.
-5. **Your tools stay yours.** `.agents`, `.claude` and `.codex` never enter a repo
-   until you say yes.
+5. **Your tools stay yours.** Nothing is installed without your yes, and `.agents`,
+   `.claude`, `.codex` and `skills-lock.json` stay out of a repo until you agree.
 
 ## 🧠 The rules in one line each
 
@@ -73,15 +73,19 @@ Your project's own `AGENTS.md` always beats these rules.
 *One command, one shared copy, three tools.*
 
 You need Node.js 22.20 or newer, and Git access to this repo. The command at the top
-installs everything into `~/.agents/skills` and links Claude Code to it. Run it
-again to update.
+asks which tools you use, whether to install for this computer or one project, and which
+skills by other people you want. It installs only after you say yes. Run it again to
+update.
 
 | Option | Use it when |
 |---|---|
+| `--project` | You want the skills only in the current project |
+| `--remove` | You want to remove skills that this command installed. Add `--project` for the ones in a project |
+| `--yes` | A script runs it, so nobody can answer. It accepts every recommended answer |
 | `--dry-run` | You want to see the commands first |
 | `--copy` | Your system cannot create symbolic links, as on some Windows setups |
 
-It never edits your settings. It prints three short steps for you to do once:
+It prints three short steps for you to do once, and never edits those files itself:
 
 1. Lines for your global instructions.
 2. Settings that turn off AI credit.
@@ -99,11 +103,18 @@ It never edits your settings. It prints three short steps for you to do once:
 | `diagnosing-bugs` | mattpocock/skills | MIT | The cause before the fix |
 | `handoff` | mattpocock/skills | MIT | Moving to a new session, when you call it |
 | `thermo-nuclear-code-quality-review` | cursor/plugins | MIT | The structure part of `review-task` |
+| `frontend-design` | anthropics/skills | Apache-2.0 | New and changed screens. A project's own look wins |
 | `caveman` | juliusbrussee/caveman | Apache-2.0 | Short chat replies |
 | `eli5` | dreambigou/eli5 | MIT | Explaining to anyone |
 
 You get their newest version each time. Skills run with your agent's permissions, so
 read what changed when you update.
+
+**Missing one?** The agent asks you before it installs a skill. If you say no, it works
+without it, tells you so, and asks again in the next task that needs it.
+
+**Removing:** `--remove` lists only the skills that came from this command, never your own.
+It asks for a typed yes, and also removes the machine-wide commit hook when its script goes.
 
 <details>
 <summary><b>Left out on purpose</b></summary>
@@ -149,5 +160,6 @@ Before you push:
 ```bash
 python3 scripts/check.py
 python3 tests/commit_msg_test.py
+node --test tests/install.test.mjs
 uvx ruff check . && uvx ruff format --check scripts tests
 ```
