@@ -15,7 +15,7 @@ npx skills add eslam5464/engineering-skills
 Then open your project and say: **"Set up this project"**. It asks you about the rest.
 
 [Install](#-install) · [The loop](#-the-loop) · [One home](#-one-home) · [What comes with it](#-what-comes-with-it) ·
-[When something is off](#-when-something-is-off) · [License](#-license)
+[Questions](#-questions-people-ask) · [When something is off](#-when-something-is-off) · [License](#-license)
 
 ## 🔁 The loop
 
@@ -162,6 +162,23 @@ without it, tells you so, and asks again in the next task that needs it.
   ```
 
 </details>
+
+## ❓ Questions people ask
+
+**Why not just use `/plan`?**\
+If you only need a plan, `/plan` is enough. These skills also cover what comes after it:
+building in small steps with tests, reviewing the changes and checking that the result
+really works. The plan is saved as a file in your project, so you can continue in a new
+session or in another tool.
+
+**Why not one line in `CLAUDE.md`?**\
+One line can tell the agent to wait for your yes, and if that is all you need, use it. The
+skills hold the steps for the whole task. The agent loads each one only when it needs it,
+so your rules file stays short, and you don't explain the same steps again in every project.
+
+**Is it too much for a small task?**\
+A typo or a one-line fix skips the plan. A normal feature gets a plan of about one page. You
+can also call one skill alone, such as `/review-task`.
 
 ## 🩺 When something is off
 
