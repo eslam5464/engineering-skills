@@ -3,7 +3,7 @@
 import { existsSync, lstatSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
-import { isSameContent, realFolder } from "../skills/setup-project/scripts/link.mjs";
+import { isEmptyFolder, isSameContent, realFolder } from "../skills/setup-project/scripts/link.mjs";
 import { OTHER_SKILLS, OWN_REPO } from "./choices.mjs";
 
 // On Windows the names pass through a shell, so nothing else is accepted.
@@ -49,7 +49,7 @@ export function hasOtherSkillWithSameName(path) {
   // The tool would follow the link and delete the skill in the user's other folder too.
   if (isElsewhere && existsSync(join(claude, basename(path)))) return true;
   const copies = [".agents", ".claude"].map((folder) => realFolder(join(root, folder, "skills", basename(path))));
-  const [first, second] = new Set(copies.filter((copy) => copy !== null));
+  const [first, second] = new Set(copies.filter((copy) => copy !== null && !isEmptyFolder(copy)));
   return second !== undefined && !isSameContent(first, second);
 }
 
@@ -72,5 +72,5 @@ export function skillsInTheWay(root, names, ours) {
   return names
     .filter((name) => !isOurs(name))
     .map((name) => join(root, ".agents", "skills", name))
-    .filter((path) => existsSync(path));
+    .filter((path) => existsSync(path) && !(realFolder(path) !== null && isEmptyFolder(realFolder(path))));
 }

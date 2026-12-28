@@ -515,3 +515,27 @@ test("rules.mjs write leaves an edited section alone", (t) => {
   assert.equal(spawnSync(process.execPath, [script, "write", box.at("project")]).status, 1);
   assert.equal(box.read("project/AGENTS.md"), edited);
 });
+
+test("empty folders in .claude/skills cause no warning, no exceptions and no missing link", (t) => {
+  const box = sandbox(t);
+  box.run(null, ["--project", "--yes"]);
+  rmSync(box.at("project/.claude/skills"));
+  mkdirSync(box.at("project/.claude/skills/handoff/agents"), { recursive: true });
+  mkdirSync(box.at("project/.claude/skills/diagnosing-bugs/scripts"), { recursive: true });
+  const { code, text } = box.run(null, ["--update", "--yes"]);
+  assert.equal(code, 0, text);
+  assert.doesNotMatch(text, /did not come from this installer/);
+  assert.ok(box.isLink("project/.claude/skills"), text);
+  assert.equal(box.read("project/.claude/skills/handoff/SKILL.md"), "v1");
+  assert.doesNotMatch(box.read("project/.gitignore"), /skills\/\*|!/);
+});
+
+test("files keep their line endings in a clone on Windows", (t) => {
+  const box = sandbox(t);
+  writeFileSync(box.at("project/.gitattributes"), readFileSync(new URL("../.gitattributes", import.meta.url)));
+  box.write("project/hook", "#!/bin/sh\nexit 0\n");
+  box.git("add", ".");
+  box.git("commit", "-qm", "hook");
+  box.git("clone", "-q", "-c", "core.autocrlf=true", box.at("project"), box.at("clone"));
+  assert.equal(box.read("clone/hook"), "#!/bin/sh\nexit 0\n");
+});
