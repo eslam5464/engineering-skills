@@ -1,6 +1,6 @@
 // Compares what is on disk with what this installer added, so that a skill the user
 // made is never replaced or removed by accident. It only reads.
-import { existsSync } from "node:fs";
+import { existsSync, lstatSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
 import { isSameContent, realFolder } from "../skills/setup-project/scripts/link.mjs";
@@ -35,12 +35,19 @@ export function installedByUs(installed, ownSource = OWN_REPO) {
 /**
  * Tells whether two different skills share one name in `.agents` and `.claude`.
  *
- * The skills tool lists only one of them, but removes both.
+ * The skills tool lists only one of them, but removes both. A copy counts as different when
+ * .claude/skills leads to a folder outside the project, even with the same content.
  *
  * @param {string} path Where the listed skill is, such as `~/.agents/skills/tdd`.
  */
 export function hasOtherSkillWithSameName(path) {
   const root = dirname(dirname(dirname(path)));
+  const claude = join(root, ".claude", "skills");
+  const isElsewhere =
+    lstatSync(claude, { throwIfNoEntry: false })?.isSymbolicLink() === true &&
+    realFolder(claude) !== realFolder(join(root, ".agents", "skills"));
+  // The tool would follow the link and delete the skill in the user's other folder too.
+  if (isElsewhere && existsSync(join(claude, basename(path)))) return true;
   const copies = [".agents", ".claude"].map((folder) => realFolder(join(root, folder, "skills", basename(path))));
   const [first, second] = new Set(copies.filter((copy) => copy !== null));
   return second !== undefined && !isSameContent(first, second);

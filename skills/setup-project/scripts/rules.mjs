@@ -3,13 +3,14 @@
 // CLAUDE.md point to that file.
 //
 // Usage: node rules.mjs show|write [project folder]
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const START = /^<!-- engineering-skills:start ([0-9a-f]{8})\b.*-->$/m;
+const START = /^<!-- engineering-skills:start ([0-9a-f]{8})\b[^\r\n]*-->/m;
 const END = "<!-- engineering-skills:end -->";
 export const IMPORT_LINE = "@AGENTS.md";
 
@@ -57,13 +58,12 @@ export function sharedRules({ skills, isProject }) {
  * @throws {Error} The section has no end, so its text cannot be told from the rest.
  */
 export function findSection(text) {
-  const match = START.exec(withoutReturns(text));
+  const match = START.exec(text);
   if (match === null) return null;
-  const clean = withoutReturns(text);
   const bodyStart = match.index + match[0].length;
-  const bodyEnd = clean.indexOf(END, bodyStart);
+  const bodyEnd = text.indexOf(END, bodyStart);
   if (bodyEnd === -1) throw new Error(`AGENTS.md has "engineering-skills:start" but not "${END}". Add that line after the shared rules.`);
-  const body = clean.slice(bodyStart, bodyEnd).trim();
+  const body = withoutReturns(text.slice(bodyStart, bodyEnd)).trim();
   return { body, offered: match[1], isEdited: hash(body) !== match[1], start: match.index, end: bodyEnd + END.length };
 }
 
@@ -73,7 +73,8 @@ export function areNew(section, rules) {
 }
 
 /**
- * Puts the section into the text: in its old place, or at the end. Keeps line endings.
+ * Puts the section into the text: in its old place, or at the end. Every other character
+ * stays, and the section uses the line endings that most of the text has.
  *
  * @param {string} text All of AGENTS.md.
  * @param {string} body What the section will say.
@@ -81,14 +82,13 @@ export function areNew(section, rules) {
  *   when the user kept an edited version, and are then not offered again.
  */
 export function withSection(text, body, rules = body) {
-  const section = `<!-- engineering-skills:start ${hash(rules)} You may edit this. An update asks before it changes it. -->\n${body}\n${END}`;
-  const clean = withoutReturns(text);
-  const found = findSection(clean);
-  const result =
-    found === null
-      ? `${clean.trimEnd()}${clean.trim() === "" ? "" : "\n\n"}${section}\n`
-      : clean.slice(0, found.start) + section + clean.slice(found.end);
-  return text.includes("\r\n") ? result.replaceAll("\n", "\r\n") : result;
+  const [all, windows] = [text.split("\n").length, text.split("\r\n").length];
+  const newline = windows > all / 2 && windows > 1 ? "\r\n" : "\n";
+  const section = `<!-- engineering-skills:start ${hash(rules)} You may edit this. An update asks before it changes it. -->\n${body}\n${END}`.replaceAll("\n", newline);
+  const found = findSection(text);
+  if (found !== null) return text.slice(0, found.start) + section + text.slice(found.end);
+  const before = text.trim() === "" ? "" : text.trimEnd() + newline + newline;
+  return `${before}${section}${newline}`;
 }
 
 /**
@@ -107,10 +107,29 @@ export function claudeFile(root) {
   return /^@(\.\/)?AGENTS\.md\s*$/m.test(text) ? "imports" : "separate";
 }
 
-/** Reads AGENTS.md, or gives an empty text when there is none. */
+/**
+ * Reads AGENTS.md, or gives an empty text when there is none.
+ *
+ * @throws {Error} Git wrote a committed link as a text file, so the rules are elsewhere.
+ */
 export function readAgents(root) {
   const path = join(root, "AGENTS.md");
-  return existsSync(path) ? readFileSync(path, "utf8") : "";
+  const text = existsSync(path) ? readFileSync(path, "utf8") : "";
+  if (/^\S*CLAUDE\.md$/.test(text.trim())) {
+    throw new Error(`AGENTS.md is a link to ${text.trim()} that Git wrote as a text file. Move the rules into AGENTS.md first.`);
+  }
+  return text;
+}
+
+/**
+ * Makes Git forget that a file is a link, when it is a normal file on this computer.
+ *
+ * Git on Windows would otherwise commit the new text as the target of the link.
+ */
+function forgetLink(root, name) {
+  if (lstatSync(join(root, name), { throwIfNoEntry: false })?.isFile() !== true) return;
+  const { stdout } = spawnSync("git", ["ls-files", "-s", "--", name], { cwd: root, encoding: "utf8" });
+  if (stdout?.startsWith("120000")) spawnSync("git", ["rm", "-q", "--cached", "--", name], { cwd: root });
 }
 
 /**
@@ -130,7 +149,10 @@ export function writeRules(root, body, { rules = body, usesClaude = true, addImp
   if (!usesClaude) return;
   const claude = join(root, "CLAUDE.md");
   const kind = claudeFile(root);
-  if (kind === "missing") writeFileSync(claude, `${IMPORT_LINE}\n`);
+  if (kind === "missing") {
+    forgetLink(root, "CLAUDE.md");
+    writeFileSync(claude, `${IMPORT_LINE}\n`);
+  }
   if (kind === "separate" && addImport) {
     const text = readFileSync(claude, "utf8");
     const newline = text.includes("\r\n") ? "\r\n" : "\n";
@@ -145,8 +167,14 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   const skills = ["caveman", "grilling"].filter((name) => isIn(root, name) || isIn(homedir(), name));
   const body = sharedRules({ skills, isProject: isIn(root, "setup-project") });
   if (action === "write") {
-    if (findSection(readAgents(root))?.isEdited) {
-      console.error("The shared rules in AGENTS.md were edited. Nothing was written. Merge them by hand.");
+    let problem = null;
+    try {
+      if (findSection(readAgents(root))?.isEdited) problem = "The shared rules in AGENTS.md were edited. Merge them by hand.";
+    } catch (error) {
+      problem = error.message;
+    }
+    if (problem !== null) {
+      console.error(`${problem} Nothing was written.`);
       process.exitCode = 1;
     } else {
       writeRules(root, body);

@@ -11,7 +11,7 @@ import {
   sharedRules,
   writeRules,
 } from "../skills/setup-project/scripts/rules.mjs";
-import { describeLink, inspectClaude, linkClaude, moveOwnSkills } from "../skills/setup-project/scripts/link.mjs";
+import { describeLink, inspectClaude, isReversed, linkClaude, moveOwnSkills } from "../skills/setup-project/scripts/link.mjs";
 import {
   CLAUDE,
   LINK_PATH,
@@ -35,11 +35,25 @@ import {
   difference,
   replaceWarning,
 } from "./questions.mjs";
-import { checkEdited, isIgnored, isTracked, listInstalled, repoRoot, runNpx, untrack } from "./system.mjs";
+import {
+  checkEdited,
+  isIgnored,
+  isTracked,
+  listInstalled,
+  repoRoot,
+  runNpx,
+  trackedEntries,
+  untrack,
+} from "./system.mjs";
 
-/** Gives the project here: the top of the Git repo, or the current folder. */
+/**
+ * Gives the project here: the top of the Git repo, or the current folder.
+ *
+ * Some people keep their home folder in Git. A folder below it is then its own project.
+ */
 export function projectRoot() {
-  return resolve(repoRoot() ?? process.cwd());
+  const top = repoRoot();
+  return top === null || resolve(top) === resolve(homedir()) ? process.cwd() : resolve(top);
 }
 
 /** Lists our skills in one place. Gives null when the list cannot be read. */
@@ -117,45 +131,57 @@ rules. Add the line @AGENTS.md at its top? Your text stays.`,
 /**
  * Decides what happens to .claude/skills.
  *
- * @returns {Promise<{ usesClaude: boolean, outdated: string[], move: string[], untracks: boolean }>}
- *   `outdated` are copies that the shared skills replace. `move` are the user's own skills
- *   that become shared. `untracks` when Git should forget the folder.
+ * @param {((text: string) => Promise<string>) | null} ask Null accepts what is recommended.
+ * @param {{ root: string, isProject: boolean, names: string[], ours: object[], keep: string[],
+ *   usesClaude: boolean }} situation `keep` names skills that must not be replaced.
+ * @returns {Promise<{ usesClaude: boolean, outdated: string[], move: string[], stays: string[],
+ *   untracked: string[] }>} `outdated` are copies that the shared skills replace. `move` are
+ *   skills that become shared. `stays` are the user's skills that remain there. `untracked`
+ *   are paths that Git should forget.
  */
-async function decideLink(ask, { root, isProject, names, ours, usesClaude }) {
-  if (!usesClaude) return { usesClaude, outdated: [], move: [], untracks: false };
+async function decideLink(ask, { root, isProject, names, ours, keep, usesClaude }) {
+  const nothing = { usesClaude, outdated: [], move: [], stays: [], untracked: [] };
+  if (!usesClaude || isReversed(root)) return nothing;
   const copies = ours.filter(isClaudeCopy).map((skill) => skill.name);
   const { own } = inspectClaude(root);
+  // The whole folder is a link or file of the user's, so it stays, in Git too.
+  if (own.includes(".")) return nothing;
   // What is the same in both places today stays replaceable after the update.
-  const outdated = [...copies, ...OWN_SKILLS, ...names].filter((name) => copies.includes(name) || !own.includes(name));
-  if (!isProject) return { usesClaude, outdated, move: [], untracks: false };
+  const isReplaceable = (name) => !keep.includes(name) && (copies.includes(name) || !own.includes(name));
+  const outdated = names.filter(isReplaceable);
+  if (!isProject) return { ...nothing, outdated };
 
-  const movable = own.filter((name) => name !== "." && !copies.includes(name) && !names.includes(name));
-  let move = [];
+  // A copy that the user edited becomes the shared one, so that the edit is not lost.
+  const move = copies.filter((name) => keep.includes(name));
+  const isShared = (name) => existsSync(join(root, ".agents", "skills", name));
+  const movable = own.filter((name) => name !== "." && ![...copies, ...names].includes(name) && !isShared(name));
   if (movable.length > 0 && ask !== null) {
     const text = `Only Claude Code sees these skills in .claude/skills: ${movable.join(", ")}.
 Move them to .agents/skills, so that every tool sees them?`;
-    if (await askYes(ask, text)) move = movable;
+    if (await askYes(ask, text)) move.push(...movable);
   }
 
-  let untracks = false;
-  if (isTracked(LINK_PATH)) {
-    const text = `Git tracks .claude/skills. It should hold only a link that each computer makes.
-Stop tracking it? The skills stay in .agents/skills.`;
-    untracks = ask !== null && (await askYes(ask, text));
-    if (!untracks) {
-      console.log("\nThen .claude/skills stays as it is, and Claude Code gets no link.");
-      return { usesClaude: false, outdated, move: [], untracks };
-    }
-  }
-  return { usesClaude, outdated, move, untracks };
+  const stays = own.filter((name) => name !== "." && !move.includes(name) && !outdated.includes(name));
+  const tracked = trackedEntries(LINK_PATH).filter((name) => !stays.includes(name));
+  if (tracked.length === 0) return { usesClaude, outdated, move, stays, untracked: [] };
+
+  const untracked = stays.length === 0 ? [LINK_PATH] : tracked.map((name) => `${LINK_PATH}/${name}`);
+  const exception = stays.length === 0 ? "" : `\nThese stay there, and in Git: ${stays.join(", ")}.`;
+  const text = `Git tracks .claude/skills. It should hold only links that each computer makes.
+Stop tracking ${stays.length === 0 ? "it" : tracked.join(", ")}? The skills stay in .agents/skills.${exception}`;
+  if (ask !== null && (await askYes(ask, text))) return { usesClaude, outdated, move, stays, untracked };
+  console.log("\nGit still tracks .claude/skills, so it stays as it is, and Claude Code gets no link.");
+  return { ...nothing, usesClaude: false };
 }
 
 /** Makes the changes to .gitignore, and keeps Git from changing line endings in skills. */
-function prepareGit(root, { shareSkills, shareSettings }) {
+function prepareGit(root, { shareSkills, shareSettings }, { stays }) {
   const path = join(root, ".gitignore");
   const before = existsSync(path) ? readFileSync(path, "utf8") : "";
-  const { add, drop } = gitignoreChanges({ shareSkills, shareSettings });
-  const after = withIgnoredPaths(before, { add: add.filter((name) => !isIgnored(name)), drop });
+  const { add, drop } = gitignoreChanges({ shareSkills, shareSettings, stays });
+  // The lines for skills that stay only work together, so they are added together.
+  const missing = stays.length > 0 ? add : add.filter((name) => !isIgnored(name));
+  const after = withIgnoredPaths(before, { add: missing, drop });
   if (after !== before) writeFileSync(path, after);
 
   // Without this, Git on Windows changes every line ending. The scripts would then fail
@@ -170,9 +196,10 @@ function describe({ root, isProject, commands, keep, link, git, replaces }) {
   for (const { repo, skills } of commands) lines.push(`  ${repo}: ${skills.join(", ")}`);
   if (keep.length > 0) lines.push(`Left as they are: ${keep.join(", ")}`);
   if (replaces) lines.push("This replaces the skills that are there. Changes that you made inside them are lost.");
+  if (link.move.length > 0) lines.push(`Moved from .claude/skills: ${link.move.join(", ")}`);
   if (link.usesClaude) lines.push("Claude Code gets a link to them in .claude/skills.");
   if (git !== null) {
-    const { add, drop } = gitignoreChanges(git);
+    const { add, drop } = gitignoreChanges({ ...git, stays: link.stays });
     lines.push(`Git ignores: ${add.join(", ")}`);
     if (drop.length > 0) lines.push(`Git gets: ${drop.join(", ")}`);
   }
@@ -183,14 +210,20 @@ function describe({ root, isProject, commands, keep, link, git, replaces }) {
 
 /** Carries out the plan. Gives the exit code. */
 function carryOut({ root, isProject, commands, link, git, rules }) {
-  if (link.untracks && !untrack(LINK_PATH)) {
+  if (link.untracked.length > 0 && !untrack(link.untracked)) {
     console.error("Git could not stop tracking .claude/skills. Nothing was changed.");
     return 1;
   }
-  const failed = commands.filter(({ args }) => !runNpx(args)).map(({ repo }) => repo);
-  if (git !== null) prepareGit(root, git);
+  // Moved first, so that an edited copy is there before anything new arrives.
+  moveOwnSkills(root, link.move);
+  // The tool also reports success when a source no longer has a skill, so look at the disk.
+  const isThere = (name) => existsSync(join(root, ".agents", "skills", name, "SKILL.md"));
+  const failed = commands.flatMap(({ repo, skills, args }) => {
+    if (!runNpx(args)) return [repo];
+    return skills.filter((name) => !isThere(name)).map((name) => `${name} from ${repo}`);
+  });
+  if (git !== null) prepareGit(root, git, link);
   if (link.usesClaude) {
-    moveOwnSkills(root, link.move);
     const result = linkClaude(root, { keepFolder: !isProject, outdated: link.outdated });
     console.log(`\n${describeLink(result)}`);
   }
@@ -214,9 +247,11 @@ function dryRun(plan) {
  *
  * @returns {Promise<object | null>} The plan, or null after a no.
  */
-async function completePlan(ask, options, { root, isProject, names, ours, usesClaude, git }) {
+async function completePlan(ask, options, { root, isProject, names, ours, usesClaude, git: wantedGit }) {
+  // Ignoring .claude/skills would then hide the real skills from Git.
+  const git = isProject && isReversed(root) ? null : wantedGit;
   const known = ours ?? []; // Without a list, every skill that is there counts as the user's.
-  const present = names.filter((name) => known.some((skill) => skill.name === name && !isClaudeCopy(skill)));
+  const present = names.filter((name) => known.some((skill) => skill.name === name));
   const found = isProject && present.length > 0 ? checkEdited(present) : { edited: [], unknown: [] };
   const keep = ask === null ? [...found.edited, ...found.unknown] : await askKeepEdited(ask, found);
   const wanted = names.filter((name) => !keep.includes(name));
@@ -231,7 +266,7 @@ async function completePlan(ask, options, { root, isProject, names, ours, usesCl
     if (!(await askTypedYes(ask, text))) return null;
   }
 
-  const link = await decideLink(ask, { root, isProject, names, ours: known, usesClaude });
+  const link = await decideLink(ask, { root, isProject, names, ours: known, keep, usesClaude });
   const rules = isProject ? await decideRules(ask, { root, skills: names, usesClaude }) : null;
   const commands = installs({ isProject, names: wanted, ownSource: options.ownSource });
   return { root, isProject, commands, keep, link, git, rules, replaces: !isProject && present.length > 0 };
@@ -321,8 +356,9 @@ export async function update(ask, options) {
 
 /** Only makes or repairs the link, such as after cloning. Gives the exit code. */
 export function link(options) {
-  const root = options.global ? resolve(homedir()) : projectRoot();
-  const result = linkClaude(root, { keepFolder: options.global });
+  const home = resolve(homedir());
+  const root = options.global ? home : projectRoot();
+  const result = linkClaude(root, { keepFolder: root === home });
   console.log(describeLink(result));
   return ["blocked", "nothing"].includes(result.kind) ? 1 : 0;
 }

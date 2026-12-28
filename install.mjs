@@ -67,6 +67,7 @@ function readOptions() {
 
 function wrongCombination(options) {
   if (options.project && options.global) return "Use --project or --global, not both.";
+  if (options.link && options["dry-run"]) return "--link has no --dry-run. It only makes a link and never deletes a skill.";
   const actions = ["update", "link", "remove"].filter((name) => options[name]);
   return actions.length > 1 ? `Use only one of ${actions.map((name) => `--${name}`).join(", ")}.` : null;
 }

@@ -52,7 +52,7 @@ else if (action === "list") {
   process.exitCode = 1;
 } else if (process.env.FAKE_FAILS) process.exit(1);
 else if (action === "add") {
-  for (const name of values("--skill")) {
+  for (const name of values("--skill").filter((name) => name !== process.env.FAKE_MISSING)) {
     const path = join(root, ".agents", "skills", name);
     mkdirSync(path, { recursive: true });
     writeFileSync(join(path, "SKILL.md"), process.env.FAKE_VERSION ?? "v1");
@@ -251,6 +251,7 @@ test("links that Git tracks are untracked after a yes, also as Windows text file
     assert.equal(code, 0, text);
     assert.ok(box.isLink("project/.claude/skills"));
     assert.equal(box.read("project/.claude/skills/tdd/SKILL.md"), "v1");
+    assert.equal(box.git("ls-files", ".claude/skills"), "");
     box.git("add", ".");
     const files = box.git("ls-files");
     assert.match(files, /\.claude\/settings\.json/);
@@ -390,4 +391,127 @@ test("a failed install says what is missing", (t) => {
   const { code, text } = box.run(null, ["--yes"], { more: { FAKE_FAILS: "1" } });
   assert.equal(code, 1);
   assert.match(text, /Not installed: eslam5464\/engineering-skills/);
+});
+
+test("an edited skill that only Claude Code had is kept and becomes the shared one", (t) => {
+  const box = sandbox(t);
+  box.write("project/.claude/skills/plan-task/SKILL.md", "my edit");
+  box.write("project/skills-lock.json", JSON.stringify({ "plan-task": OURS }));
+  const { code, text } = box.run(null, ["--project", "--yes"], { more: { FAKE_EDITED: "plan-task" } });
+  assert.equal(code, 0, text);
+  assert.match(text, /plan-task/);
+  assert.equal(box.read("project/.agents/skills/plan-task/SKILL.md"), "my edit");
+  assert.equal(box.read("project/.claude/skills/plan-task/SKILL.md"), "my edit");
+});
+
+test("a computer install warns before it replaces a skill that only Claude Code had", (t) => {
+  const box = sandbox(t);
+  box.write("home/.claude/skills/plan-task/SKILL.md", "my edit");
+  box.write("home/skills-lock.json", JSON.stringify({ "plan-task": OURS }));
+  const { text } = box.run("2|||n");
+  assert.match(text, /Changes that you made inside them are lost/);
+  assert.equal(box.read("home/.claude/skills/plan-task/SKILL.md"), "my edit");
+});
+
+test("own skills that stay in .claude/skills stay in Git", (t) => {
+  const box = sandbox(t);
+  box.write("project/.claude/skills/deploy/SKILL.md", "deploy");
+  box.write("project/.claude/skills/plan-task/SKILL.md", "my own");
+  box.write("project/.agents/skills/tdd/SKILL.md", "v1");
+  box.write("project/skills-lock.json", '{"tdd":"mattpocock/skills"}');
+  symlinkSync("../../.agents/skills/tdd", box.at("project/.claude/skills/tdd"));
+  box.git("add", ".");
+  box.git("commit", "-qm", "old layout");
+  const { code, text } = box.run("||1||n|||");
+  assert.equal(code, 0, text);
+  // Nothing of the user's may be staged as deleted, not even until the next "git add".
+  assert.match(box.git("ls-files", ".claude/skills"), /plan-task\/SKILL\.md/);
+  box.git("add", ".");
+  const tracked = box.git("ls-files", ".claude/skills").trim().split("\n");
+  assert.deepEqual(tracked, [".claude/skills/deploy/SKILL.md", ".claude/skills/plan-task/SKILL.md"], text);
+});
+
+test("a tracked link to the user's own folder stays in Git", (t) => {
+  const box = sandbox(t);
+  mkdirSync(box.at("project/tools/mine"), { recursive: true });
+  mkdirSync(box.at("project/.claude"));
+  symlinkSync("../tools", box.at("project/.claude/skills"));
+  box.git("add", ".");
+  box.git("commit", "-qm", "own link");
+  const { text } = box.run("||1||||||");
+  assert.doesNotMatch(text, /Stop tracking/);
+  assert.equal(box.git("ls-files", ".claude/skills").trim(), ".claude/skills");
+});
+
+test("a full install into folders joined by hand loses nothing", (t) => {
+  for (const [from, target] of [[".agents", ".claude"], [".claude", ".agents"]]) {
+    const box = sandbox(t);
+    box.write(`project/${target}/skills/mine/SKILL.md`, "mine");
+    symlinkSync(target, box.at(`project/${from}`));
+    const { code, text } = box.run(null, ["--project", "--yes"]);
+    assert.equal(code, 0, text);
+    for (const name of ["mine", ...OWN_SKILLS]) {
+      for (const folder of [from, target]) assert.ok(existsSync(box.at(`project/${folder}/skills/${name}/SKILL.md`)), `${folder} ${name}`);
+    }
+  }
+});
+
+test("--link has no dry run", (t) => {
+  const box = sandbox(t);
+  box.write("project/.agents/skills/tdd/SKILL.md", "v1");
+  assert.notEqual(box.run(null, ["--link", "--dry-run"]).code, 0);
+  assert.equal(existsSync(box.at("project/.claude")), false);
+});
+
+test("a skill that its source no longer has is reported", (t) => {
+  const box = sandbox(t);
+  const { code, text } = box.run(null, ["--project", "--yes"], { more: { FAKE_MISSING: "plan-task" } });
+  assert.notEqual(code, 0);
+  assert.match(text, /plan-task from eslam5464\/engineering-skills/);
+});
+
+test("a folder below a home folder in Git is its own project", (t) => {
+  const box = sandbox(t);
+  spawnSync("git", ["init", "-q"], { cwd: box.at("home") });
+  mkdirSync(box.at("home/work"));
+  const { code, text } = box.run(null, ["--project", "--yes"], { cwd: "home/work" });
+  assert.equal(code, 0, text);
+  assert.ok(existsSync(box.at("home/work/.agents/skills/plan-task")));
+  assert.equal(existsSync(box.at("home/.agents")), false);
+});
+
+test("removing never empties a folder outside the project", (t) => {
+  const box = sandbox(t);
+  box.run(null, ["--project", "--yes"]);
+  rmSync(box.at("project/.claude/skills"));
+  box.write("dotfiles/plan-task/SKILL.md", "v1");
+  symlinkSync(box.at("dotfiles"), box.at("project/.claude/skills"));
+  box.run(null, ["--remove", "--yes"]);
+  assert.equal(box.read("dotfiles/plan-task/SKILL.md"), "v1");
+});
+
+test("a committed link that is a text file here becomes a normal file in Git", (t) => {
+  const box = sandbox(t);
+  box.write("project/AGENTS.md", "# Rules\n");
+  symlinkSync("AGENTS.md", box.at("project/CLAUDE.md"));
+  box.git("add", ".");
+  box.git("commit", "-qm", "link");
+  box.git("config", "core.symlinks", "false");
+  rmSync(box.at("project/CLAUDE.md"));
+  box.git("checkout", "--", "CLAUDE.md");
+  assert.equal(box.run(null, ["--project", "--yes"]).code, 0);
+  box.git("add", ".");
+  assert.match(box.git("ls-files", "-s", "CLAUDE.md"), /^100644/);
+  assert.equal(box.read("project/CLAUDE.md"), "@AGENTS.md\n");
+});
+
+test("rules.mjs write leaves an edited section alone", (t) => {
+  const box = sandbox(t);
+  box.run(null, ["--project", "--yes"]);
+  const edited = box.read("project/AGENTS.md").replace("## How agents work here", "## Our way");
+  box.write("project/AGENTS.md", edited);
+  const script = box.at("project/rules.mjs");
+  writeFileSync(script, readFileSync(new URL("../skills/setup-project/scripts/rules.mjs", import.meta.url)));
+  assert.equal(spawnSync(process.execPath, [script, "write", box.at("project")]).status, 1);
+  assert.equal(box.read("project/AGENTS.md"), edited);
 });

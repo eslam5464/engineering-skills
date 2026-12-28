@@ -160,3 +160,9 @@ test("the README and the agent's table list the same skills", () => {
   }
   assert.equal(table.match(/^\| `/gm).length, OTHER_SKILLS.length);
 });
+
+test("one Windows line ending does not change the other lines", () => {
+  const before = "# A\r\nb\nc\nd\n";
+  assert.ok(withSection(before, "rule").startsWith("# A\r\nb\nc\nd\n"));
+  assert.doesNotMatch(withSection("a\r\nb\r\n", "one\ntwo"), /[^\r]\n/);
+});

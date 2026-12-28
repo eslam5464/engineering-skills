@@ -9,6 +9,7 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  readlinkSync,
   realpathSync,
   renameSync,
   rmSync,
@@ -17,8 +18,14 @@ import {
   symlinkSync,
   unlinkSync,
 } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+
+/** Files that the system adds by itself. They never hold a skill. */
+const SYSTEM_FILES = [".DS_Store", "Thumbs.db", "desktop.ini"];
+/** No link target is longer than this. A bigger file is a normal file. */
+const LONGEST_TARGET = 1024;
 
 const skillsIn = (root) => join(root, ".agents", "skills");
 const claudeIn = (root) => join(root, ".claude", "skills");
@@ -41,18 +48,24 @@ function isFolder(path) {
  */
 export function realFolder(path) {
   if (isFolder(path)) return realpathSync(path);
-  if (!stats(path)?.isFile()) return null;
-  const target = resolve(dirname(path), readFileSync(path, "utf8").trim());
+  const file = stats(path);
+  if (!file?.isFile() || file.size > LONGEST_TARGET) return null;
+  const text = readFileSync(path, "utf8").trim();
+  if (text === "" || text.includes("\0")) return null;
+  const target = resolve(dirname(path), text);
   return isFolder(target) ? realpathSync(target) : null;
 }
 
 /** Lists every file of a folder with its content, in a fixed order. */
 function contents(folder) {
   return readdirSync(folder, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => join(entry.parentPath, entry.name))
-    .sort()
-    .map((file) => [relative(folder, file), readFileSync(file, "base64")]);
+    .filter((entry) => !entry.isDirectory())
+    .map((entry) => {
+      const path = join(entry.parentPath, entry.name);
+      const content = entry.isSymbolicLink() ? `link to ${readlinkSync(path)}` : readFileSync(path, "base64");
+      return [relative(folder, path), content];
+    })
+    .sort(([a], [b]) => (a < b ? -1 : 1));
 }
 
 /** Tells whether two folders hold the same files. */
@@ -62,12 +75,15 @@ export function isSameContent(a, b) {
 
 /** Tells whether removing an entry of .claude/skills loses nothing. */
 function isCovered(root, name, outdated) {
+  if (SYSTEM_FILES.includes(name)) return true;
   const path = join(claudeIn(root), name);
-  if (outdated.includes(name) && isFolder(join(skillsIn(root), name))) return true;
   const [real, shared] = [realFolder(path), realFolder(join(skillsIn(root), name))];
   // A link whose target is gone leads nowhere for anyone.
   if (real === null) return stats(path).isSymbolicLink();
-  return shared !== null && (real === shared || isSameContent(real, shared));
+  if (shared === null) return false;
+  // When .agents/skills only leads here, this is the one real copy and must stay.
+  if (real === shared) return !stats(path).isDirectory();
+  return outdated.includes(name) || isSameContent(real, shared);
 }
 
 /**
@@ -84,13 +100,21 @@ export function inspectClaude(root, outdated = []) {
   const found = stats(path);
   if (found === undefined) return { isLinked: false, own: [] };
   const real = realFolder(path);
+  const isShared = real !== null && real === realFolder(skillsIn(root));
+  // Either folder may be the link, and so may .agents or .claude. All of them work.
+  if (isShared && !found.isFile()) return { isLinked: true, own: [] };
   if (!found.isDirectory()) {
-    const isOurs = real !== null && real === realFolder(skillsIn(root));
-    if (isOurs) return { isLinked: found.isSymbolicLink(), own: [] };
+    if (isShared) return { isLinked: false, own: [] };
     // A link to nowhere can go. Any other link or file is the user's.
     return { isLinked: false, own: real === null && found.isSymbolicLink() ? [] : ["."] };
   }
   return { isLinked: false, own: readdirSync(path).filter((name) => !isCovered(root, name, outdated)) };
+}
+
+/** Tells whether .agents/skills only leads to .claude/skills, which then holds the skills. */
+export function isReversed(root) {
+  const [claude, shared] = [realFolder(claudeIn(root)), realFolder(skillsIn(root))];
+  return claude !== null && claude === shared && relative(realpathSync(root), claude).startsWith(".claude");
 }
 
 /** Makes a link that needs no administrator rights on Windows. */
@@ -116,6 +140,7 @@ export function moveOwnSkills(root, names) {
   return names.filter((name) => {
     const [from, to] = [join(claudeIn(root), name), join(skillsIn(root), name)];
     if (!stats(from)?.isDirectory() || stats(to) !== undefined) return false;
+    mkdirSync(skillsIn(root), { recursive: true });
     renameSync(from, to);
     return true;
   });
@@ -181,18 +206,20 @@ export function removeDeadLinks(root) {
 /** Says in one or two sentences what `linkClaude` did. */
 export function describeLink({ kind, own }) {
   const texts = {
-    linked: "Claude Code already uses .agents/skills through the link .claude/skills.",
+    linked: "Claude Code already uses the skills in .agents/skills.",
     folder: "Linked .claude/skills to .agents/skills for Claude Code.",
     each: "Linked every skill in .agents/skills into .claude/skills for Claude Code.",
     blocked: "Nothing was linked, because .claude/skills is a link or a file of your own.",
     nothing: "Nothing to link, because there is no .agents/skills here.",
   };
-  const kept = own.length > 0 ? `\nOnly in .claude/skills, so other tools do not see them: ${own.join(", ")}.` : "";
+  const kept = own.length > 0 ? `\nThese stay in .claude/skills itself: ${own.join(", ")}.` : "";
   return texts[kind] + kept;
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const result = linkClaude(resolve(process.argv[2] ?? "."));
+  const root = resolve(process.argv[2] ?? ".");
+  // Other tools fill the folder in the home folder too, so each skill gets a link there.
+  const result = linkClaude(root, { keepFolder: root === resolve(homedir()) });
   console.log(describeLink(result));
   process.exitCode = ["blocked", "nothing"].includes(result.kind) ? 1 : 0;
 }

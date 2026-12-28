@@ -69,13 +69,20 @@ export function isTracked(...paths) {
   return (git(["ls-files", "--", ...paths]).stdout ?? "").trim() !== "";
 }
 
+/** Names what Git tracks directly below a folder. */
+export function trackedEntries(folder) {
+  const paths = (git(["ls-files", "-z", "--", folder]).stdout ?? "").split("\0").filter(Boolean);
+  // A folder that is itself a link has no entries, only its own path.
+  return [...new Set(paths.map((path) => path.slice(folder.length + 1).split("/")[0]))];
+}
+
 export function isIgnored(path) {
   return git(["check-ignore", "-q", path]).status === 0;
 }
 
-/** Stops tracking a path. The files stay on disk. */
-export function untrack(path) {
-  return git(["rm", "-r", "-q", "--cached", "--", path]).status === 0;
+/** Stops tracking these paths. The files stay on disk. */
+export function untrack(paths) {
+  return git(["rm", "-r", "-q", "--cached", "--", ...paths]).status === 0;
 }
 
 export function hasMachineSetting(section) {

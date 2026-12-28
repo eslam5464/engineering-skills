@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 
-import { linkClaude, moveOwnSkills, removeDeadLinks } from "../skills/setup-project/scripts/link.mjs";
+import { inspectClaude, linkClaude, moveOwnSkills, removeDeadLinks } from "../skills/setup-project/scripts/link.mjs";
 
 /** Makes a project from paths and texts, with a skill "tdd" in .agents/skills. */
 function project(t, files = {}) {
@@ -92,4 +92,55 @@ test("dead links go, and the folder link goes with the last skill", (t) => {
   rmSync(box.at(".agents/skills/tdd"), { recursive: true });
   removeDeadLinks(box.root);
   assert.equal(lstatSync(box.at(".claude/skills"), { throwIfNoEntry: false }), undefined);
+});
+
+/** Folders that people already joined by hand. Each holds the user's skill "mine". */
+const JOINED = {
+  ".agents/skills leads to .claude/skills": (at) => {
+    mkdirSync(at(".agents"));
+    symlinkSync("../.claude/skills", at(".agents/skills"));
+  },
+  ".agents leads to .claude": (at) => symlinkSync(".claude", at(".agents")),
+  ".claude leads to .agents": (at) => {
+    renameSync(at(".claude"), at(".agents"));
+    symlinkSync(".agents", at(".claude"));
+  },
+  "one skill leads to .claude/skills": (at) => {
+    mkdirSync(at(".agents/skills"), { recursive: true });
+    symlinkSync("../../.claude/skills/mine", at(".agents/skills/mine"));
+  },
+};
+
+for (const [name, join] of Object.entries(JOINED)) {
+  test(`no skill is lost when ${name}`, (t) => {
+    const box = project(t, { ".claude/skills/mine/SKILL.md": "mine" });
+    rmSync(box.at(".agents"), { recursive: true });
+    join(box.at);
+    for (const outdated of [[], ["mine"]]) {
+      linkClaude(box.root, { outdated });
+      linkClaude(box.root, { keepFolder: true, outdated });
+      for (const folder of [".agents", ".claude"]) {
+        assert.equal(readFileSync(box.at(`${folder}/skills/mine/SKILL.md`), "utf8"), "mine");
+      }
+    }
+  });
+}
+
+test("normal files are not read as links, and system files do not count", (t) => {
+  const box = project(t, {
+    ".claude/skills/.DS_Store": "\0\0\0Bud1",
+    ".claude/skills/data.bin": "a\0b",
+    ".claude/skills/README.md": "long text ".repeat(1000),
+  });
+  assert.deepEqual(inspectClaude(box.root).own.sort(), ["README.md", "data.bin"]);
+  rmSync(box.at(".claude/skills/data.bin"));
+  rmSync(box.at(".claude/skills/README.md"));
+  assert.equal(linkClaude(box.root).kind, "folder");
+});
+
+test("a copy with an extra link inside is not the same", (t) => {
+  const box = project(t, { ".claude/skills/tdd/SKILL.md": "shared" });
+  symlinkSync("elsewhere", box.at(".claude/skills/tdd/refs"));
+  assert.deepEqual(linkClaude(box.root).own, ["tdd"]);
+  assert.ok(isLink(box.at(".claude/skills/tdd/refs")));
 });

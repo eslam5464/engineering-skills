@@ -121,11 +121,18 @@ export function installs({ isProject, names, ownSource = OWN_REPO }) {
 /**
  * Lists what Git should ignore and what it should stop ignoring.
  *
- * @param {{ shareSkills: boolean, shareSettings: boolean | null }} choices
- *   `shareSettings` is null when the repo has already decided about them.
+ * @param {{ shareSkills: boolean, shareSettings: boolean | null, stays?: string[] }} choices
+ *   `shareSettings` is null when the repo has already decided about them. `stays` names
+ *   skills of the user's that remain in .claude/skills, and that Git must still see.
  */
-export function gitignoreChanges({ shareSkills, shareSettings }) {
-  const add = shareSettings === false ? [...SETTINGS_PATHS] : [LINK_PATH];
+export function gitignoreChanges({ shareSkills, shareSettings, stays = [] }) {
+  const ignoresSettings = shareSettings === false;
+  let add = ignoresSettings ? [...SETTINGS_PATHS] : [LINK_PATH];
+  if (stays.length > 0) {
+    // Git cannot look into an ignored folder, so each level is opened again.
+    add = [`${LINK_PATH}/*`, ...stays.map((name) => `!${LINK_PATH}/${name}`)];
+    if (ignoresSettings) add.unshift(".claude/*", `!${LINK_PATH}/`, ".codex/");
+  }
   if (!shareSkills) add.push(...SKILL_PATHS);
   return { add, drop: shareSkills ? SKILL_PATHS : [] };
 }

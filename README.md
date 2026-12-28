@@ -115,12 +115,12 @@ Run these in the project, after `npx github:eslam5464/engineering-skills`:
 
 | Option | What it does |
 |---|---|
-| `--update` | Updates every skill for every tool. Asks before it replaces a skill or a rule that you changed |
+| `--update` | Updates every skill for every tool. Asks before it replaces a skill or a rule that you changed. For skills on the whole computer it cannot see changes, so it warns you first |
 | `--link` | Connects Claude Code to the skills after cloning. Without network: `node .agents/skills/setup-project/scripts/link.mjs` |
 | `--remove` | Removes skills that came from this command, never your own, after you type yes |
 | `--project`, `--global` | Skips the question about the place |
 | `--yes` | For scripts. Accepts every recommended answer |
-| `--dry-run` | Shows what would happen |
+| `--dry-run` | Shows what would happen. Not for `--link` |
 
 **Your own text is safe.** The shared rules sit in one marked section of `AGENTS.md`, and
 everything outside it stays as it is. A skill of yours with the same name is replaced only
