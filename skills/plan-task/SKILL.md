@@ -1,0 +1,144 @@
+---
+name: plan-task
+description: Turn a feature, change or vague idea into an approved plan before any code is written. Reads the project first, then interviews the user in short rounds of at most three questions, and writes a plan another agent could follow without this chat. Use when the user wants to add, change, build, redesign or migrate something, says "plan this", "I want to add" or "how should we do this", or hands over a ticket. Not for typo and one-line fixes, for finding the cause of a bug, or for reviewing finished code.
+---
+
+# Plan a task
+
+The plan is where a wrong idea is cheapest to fix. The aim is no silent
+assumptions: every decision is either a fact you found, an answer the user gave,
+or a small default you list for them to see. Write no code until the plan is
+approved.
+
+## 1. Pick the size
+
+| Size | Example | What to do |
+|---|---|---|
+| Tiny | Typo, copy, one obvious line | Leave this skill and make the change |
+| Normal | One behavior, few files | All steps, plan of about one page |
+| Large | New module, data change, several parts, hard to undo | All steps, plus the design review in step 6 |
+
+If it is several separate features, say so and ask which one to plan first.
+
+## 2. Find the facts yourself
+
+Read before you ask. A question the project already answers wastes the user's
+attention and makes your other questions easier to ignore.
+
+- The rules: `AGENTS.md`, `CLAUDE.md`, `GLOSSARY.md` and decision records.
+- The code the change touches, its tests, and one similar feature to copy from.
+- Installed versions in the lock file. Check official documentation before relying
+  on a library feature.
+
+Load the `engineering-standards` skill by name and follow its loading table.
+
+Then write two private lists: what you know and where you read it, and what is
+still undecided. If the request conflicts with a rule or a decision record, that
+conflict is your first question.
+
+## 3. Interview in short rounds
+
+Load the `grilling` and `domain-modeling` skills by name for the method. If they
+are missing, continue with the rules here. **Where they differ, these win:**
+
+- **At most three questions per round**, all about one topic. Stop and wait for the
+  answers. `grilling` says to ask everything that is open now. Do not: ask the
+  three that matter most and keep the rest for later rounds.
+- Start with the decisions that other decisions depend on.
+- Give each question a recommended answer and a short reason, so that "yes" is a
+  full reply. Add the real alternatives when there are any.
+- Use your tool for asking questions if you have one. Otherwise write them
+  numbered in the chat.
+- Use plain words and full sentences, even when chat style is compressed.
+- Let each answer change the next round. Drop questions it has settled.
+- Say how many topics are left, so the user can see the end.
+
+**Ask about** anything that changes behavior, stored data, a public API, security,
+money, cost, or what the user sees. Ask about what happens when things go wrong,
+not only about the normal case.
+
+**Do not ask about** facts you can look up, or small details where the existing
+code already shows the way. Follow the code and list those as defaults.
+
+When the user says "you decide", take your recommendation and record it as
+delegated. When an answer is unclear or contradicts another, ask again before
+moving on. If the user cannot answer now, stop after the current round. Do not
+fill the gap with a guess and carry on.
+
+The interview ends when nothing undecided could change the plan.
+
+## 4. Settle the hard choices
+
+For anything hard to reverse, such as a data model, a public API, a new dependency
+or a new service, compare two or three real options inside a question. Say which
+you would choose, why, and what it costs. Offer a decision record only when it is
+hard to reverse, surprising later, and a real trade-off.
+
+## 5. Write the plan
+
+Save it where the project keeps plans, or in `docs/plans/<short-name>.md`. The
+person or agent who builds it will not see this chat, so it must stand alone.
+
+```markdown
+# Plan: <name>
+
+Status: draft
+Goal: <who gets what, in one or two sentences>
+
+## Requirements
+1. <behavior that can be tested, including failure cases>
+
+## Not included
+- <what someone might expect but will not get>
+
+## Decisions
+| Decision | Why | Decided by |
+|---|---|---|
+| | | you / delegated / project rule |
+
+## Design
+<files and layers that change, data and API shapes, and what stays the same>
+
+## Steps
+1. **<slice that works end to end>**
+   - Files:
+   - Tests: <the public function or endpoint, and the cases it must cover>
+   - Covers requirements: <numbers>
+
+## Stops
+<steps that need approval when reached: deleting or rewriting stored data,
+breaking a public API, changing sign-in or permissions, adding a paid service>
+
+## Defaults used
+- <small detail>: <choice>, copied from <file>
+
+## Proof
+<how the finished feature will be shown working for real: the screen to open or
+the call to make, and what should be seen>
+```
+
+Each step is a thin slice through all the layers it needs, so that something works
+after every step. The tests listed here are the ones the user approves, so the
+builder does not have to ask about them again.
+
+## 6. Check it before showing it
+
+- Every requirement has a step and a test.
+- Every file and function named as existing does exist.
+- No "to be decided", no "handle errors properly", no step that says "etc".
+- Everything in Decisions was found, answered or delegated. Nothing was guessed.
+
+For a large task, also give the plan and the project rules to a fresh read-only
+agent, following your normal rules for delegating. Ask only for missing
+requirements, contradictions, unhandled failures, security or data risks, and
+choices that are costly to undo. Fix the clear ones. Turn the rest into questions.
+
+## 7. Get approval
+
+Always show the plan first, even when it is clear. In the chat give the goal, the
+steps in one line each, the stops, the defaults, and the path to the file. Then
+ask for approval and stop.
+
+After approval, set `Status: approved` with the date. Build it with
+`implement-task` if that skill is installed. If work later shows that the plan is
+wrong, come back here, change the plan and ask again.
