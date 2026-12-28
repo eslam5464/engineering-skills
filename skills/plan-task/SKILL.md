@@ -83,6 +83,7 @@ person or agent who builds it will not see this chat, so it must stand alone.
 # Plan: <name>
 
 Status: draft
+Branch: <type/short-description, from the git rules in engineering-standards>
 Goal: <who gets what, in one or two sentences>
 
 ## Requirements

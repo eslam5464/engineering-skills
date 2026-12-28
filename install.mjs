@@ -23,7 +23,17 @@ const GLOBAL_RULES = `- At the start of every session, load the \`caveman\` skil
   stay in normal English.
 - When you need decisions from me, ask at most 3 related questions per round, each
   with a recommended answer. Never list every question at once. This limit also
-  applies while following the \`grilling\` skill.`;
+  applies while following the \`grilling\` skill.
+- Before creating a branch or worktree, or committing, follow references/git.md in
+  the \`engineering-standards\` skill. Name branches like feat/held-carts. Never
+  credit an AI tool in a commit, pull request or branch name.`;
+
+const TOOL_SETTINGS = `~/.claude/settings.json      "attribution": { "commit": "", "pr": "", "sessionUrl": false }
+~/.codex/config.toml         commit_attribution = ""
+VS Code settings.json        "git.addAICoAuthor": "off"`;
+
+const HOOK_COMMANDS = `git config --global hook.no-ai-credit.event commit-msg
+git config --global hook.no-ai-credit.command "sh ~/.agents/skills/engineering-standards/scripts/commit-msg"`;
 
 /** Runs npx. Windows needs a shell for npx.cmd, and every argument is a constant. */
 function runNpx(args) {
@@ -67,11 +77,23 @@ function main() {
   }
 
   console.log(`
-One step is left for you. Add these lines to ~/.claude/CLAUDE.md. OpenCode reads
-that file too, unless you have ~/.config/opencode/AGENTS.md. Then add them there
-as well:
+Three steps are left for you.
+
+1. Add these lines to ~/.claude/CLAUDE.md. OpenCode reads
+   that file too, unless you have ~/.config/opencode/AGENTS.md. Then add them there
+   as well:
 
 ${GLOBAL_RULES}
+
+2. Turn off AI credit in the tools you use:
+
+${TOOL_SETTINGS}
+
+3. Remove any AI credit that still gets into a commit, in every repo on this
+   machine. This needs Git 2.54 or newer, so check \`git --version\` first. Older
+   versions ignore it, and the hook has to be copied into each repo instead:
+
+${HOOK_COMMANDS}
 `);
   return 0;
 }

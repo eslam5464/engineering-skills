@@ -14,3 +14,5 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 scripts/check.py
+      - run: python3 tests/commit_msg_test.py
+      - run: node install.mjs --dry-run
