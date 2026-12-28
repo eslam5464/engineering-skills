@@ -15,14 +15,7 @@ DASHES = compile_pattern("[\u2013\u2014]")
 
 
 def read_frontmatter(text: str) -> dict[str, str] | None:
-    """Reads the `key: value` lines at the top of a skill page.
-
-    Args:
-        text: The whole page.
-
-    Returns:
-        The fields by name, or None when the block is missing or malformed.
-    """
+    """Reads the `key: value` lines at the top, or None when malformed."""
     block = match_start(r"---\n(.*?)\n---\n", text, DOTALL)
     if block is None:
         return None
@@ -38,15 +31,7 @@ def read_frontmatter(text: str) -> dict[str, str] | None:
 
 
 def frontmatter_problems(folder_name: str, text: str) -> list[str]:
-    """Lists what is wrong with the frontmatter of one SKILL.md.
-
-    Args:
-        folder_name: The skill's folder, which its name must match.
-        text: The whole page.
-
-    Returns:
-        One sentence per problem. Empty when all is well.
-    """
+    """Lists what is wrong with the frontmatter of one SKILL.md."""
     fields = read_frontmatter(text)
     if fields is None:
         return ["frontmatter must be one `key: value` per line"]
@@ -62,14 +47,7 @@ def frontmatter_problems(folder_name: str, text: str) -> list[str]:
 
 
 def link_problems(folder: Path) -> list[str]:
-    """Lists links that point to files that do not exist.
-
-    Args:
-        folder: One skill folder. Every page inside it is read.
-
-    Returns:
-        One sentence per broken link.
-    """
+    """Lists links that point to files that do not exist."""
     problems: list[str] = []
     for page in folder.rglob("*.md"):
         text = page.read_text(encoding="utf-8")
@@ -81,15 +59,7 @@ def link_problems(folder: Path) -> list[str]:
 
 
 def skill_problems(folder: Path, readme: str) -> list[str]:
-    """Lists everything wrong with one skill folder.
-
-    Args:
-        folder: The skill folder.
-        readme: The text of README.md, which must mention the skill.
-
-    Returns:
-        One sentence per problem, starting with the skill's name.
-    """
+    """Lists everything wrong with one skill folder."""
     skill_file = folder / "SKILL.md"
     if not skill_file.is_file():
         return [f"{folder.name}: SKILL.md is missing"]
@@ -105,11 +75,7 @@ def skill_problems(folder: Path, readme: str) -> list[str]:
 
 
 def dash_problems() -> list[str]:
-    """Lists pages that hold an em dash or an en dash.
-
-    Returns:
-        One sentence per page.
-    """
+    """Lists pages that hold an em dash or an en dash."""
     pages = sorted(ROOT.rglob("*.md"))
     return [
         f"{page.relative_to(ROOT)}: has an em or en dash"
@@ -119,11 +85,7 @@ def dash_problems() -> list[str]:
 
 
 def main() -> int:
-    """Prints every problem.
-
-    Returns:
-        The exit code: 1 when there is a problem, otherwise 0.
-    """
+    """Prints every problem. Returns 1 when there is one, otherwise 0."""
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     folders = sorted(
         path for path in (ROOT / "skills").iterdir() if path.is_dir()

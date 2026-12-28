@@ -88,22 +88,17 @@ class Response(TypedDict):
     body: OrderBody | ErrorBody
 ```
 
-**Docstrings.** Google format, and stricter than Google, which lets short functions
-skip the sections. Every module, class, function and method has one, including private
-ones and `__init__`. After the one-line summary:
+**Docstrings.** Google format, and as short as the function allows.
 
-- `Args:` describes every parameter. `*args` and `**kwargs` keep their asterisks.
-- `Returns:` or `Yields:` describes every value given back.
-- `Raises:` lists each exception and when it happens.
-- `Attributes:` describes the public attributes of a class.
+- **Simple function:** one line that says what it does. Add no sections, because they
+  would only repeat the signature and make the file longer.
+- **Function that starts to be complex:** add the sections that help the reader. Signs
+  are several steps or branches, exceptions the caller must handle, `*args` or
+  `**kwargs`, or a value whose unit, range or `None` the signature cannot explain.
 
-Leave out a section only when there is nothing to put in it. Do not repeat the type,
-because the signature has it. Say what the type cannot: the unit, the range, what
-`None` means. Test functions need no docstring, because their names explain them.
-Update the docstring in the same change as the function.
-
-Read [docstrings.md](docstrings.md) before writing one. It shows every section in use,
-including `Yields:`, `Attributes:` and `Example:`.
+Once a function needs sections, describe all its parameters, its result and its
+exceptions, not only some. [docstrings.md](docstrings.md) shows every section in use.
+This is a judgment, so no tool enforces it. Test functions need no docstring.
 
 **Comments.** Put a short one above a business rule, a tricky step or a surprising
 line, saying why it is there. Do not repeat what the code says.
@@ -140,18 +135,7 @@ convention = "google"
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"
-
-[tool.pydoclint]
-style = "google"
-arg-type-hints-in-docstring = false
-check-return-types = false
-check-yield-types = false
-skip-checking-short-docstrings = false
-allow-init-docstring = true
 ```
-
-Run `pydoclint` on the source folders, not on the tests. Ruff alone does not report a
-function that has no `Args:` section at all.
 
 `UP` keeps the syntax new, `D` checks docstrings and `N` checks names. Ruff has no rule for the import
 style, so add this check to CI. It must print nothing:

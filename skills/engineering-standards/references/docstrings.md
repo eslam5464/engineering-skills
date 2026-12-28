@@ -1,7 +1,7 @@
 # Python docstrings, with every section
 
-Google format. Use the sections in this order, and leave out only those that have
-nothing to say.
+For functions that start to be complex. A simple function keeps a one-line docstring,
+like `__init__` and `open_store` in the example. Google format, sections in this order.
 
 | Section | Use it for |
 |---|---|
@@ -53,11 +53,7 @@ class SaleStore:
     shop_id: str
 
     def __init__(self, shop_id: str) -> None:
-        """Starts with no sales.
-
-        Args:
-            shop_id: The shop that will own the sales.
-        """
+        """Starts with no sales."""
         self.shop_id = shop_id
         self._sales: dict[str, list[SaleLine]] = {}
 
@@ -116,14 +112,7 @@ class SaleStore:
 
 @contextmanager
 def open_store(shop_id: str) -> Iterator[SaleStore]:
-    """Opens the store of one shop for a `with` block.
-
-    Args:
-        shop_id: The shop to open.
-
-    Yields:
-        The open store. Do not keep it after the block ends.
-    """
+    """Opens the store of one shop for a `with` block."""
     yield SaleStore(shop_id)
 ```
 

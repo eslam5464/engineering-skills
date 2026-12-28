@@ -17,10 +17,4 @@ jobs:
       - run: python3 tests/commit_msg_test.py
       - name: Python imports names, never modules
         run: "! git grep -nE '^[[:space:]]*(lazy )?import ' -- '*.py'"
-      - name: Docstrings describe every argument and result
-        run: >-
-          pipx run pydoclint==0.12.1 --quiet --style=google
-          --arg-type-hints-in-docstring=False --check-return-types=False --check-yield-types=False
-          --skip-checking-short-docstrings=False --allow-init-docstring=True
-          scripts
       - run: node install.mjs --dry-run
