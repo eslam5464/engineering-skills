@@ -15,6 +15,7 @@ class RequestHandler(BaseHTTPRequestHandler):
 
     store: Store
 
+    # http.server finds this method by its exact name, so it is not snake_case.
     def do_GET(self) -> None:
         """Answers GET /orders/{id}."""
         shop_id = self.headers.get("X-Shop-Id", "")
