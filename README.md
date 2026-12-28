@@ -7,7 +7,7 @@ They work in Claude Code, OpenCode and other tools that read `SKILL.md` files.
 |---|---|---|
 | `engineering-standards` | Rules for choosing a design, with Python and React files | Ready to try |
 | `review-task` | Correctness review, then structure review, then a report | Ready to try |
-| `plan-task` | Interview, options and an approved plan | Planned |
+| `plan-task` | Reads the project, interviews you in short rounds, writes a plan for approval | Ready to try |
 | `implement-task` | Build one slice at a time, tests first | Planned |
 | `finalize-task` | Final checks, docs and summary report | Planned |
 | `setup-project` | Set up a new project, or learn an existing one | Planned |
