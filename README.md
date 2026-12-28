@@ -17,16 +17,41 @@ They work in Claude Code, OpenCode and other tools that read `SKILL.md` files.
 Needs Node.js 22.20 or newer, and Git access to this repo.
 
 ```bash
-npx skills add eslam5464/engineering-skills -g --skill '*' -a claude-code -a opencode -y
-npx skills add cursor/plugins -g --skill thermo-nuclear-code-quality-review -a claude-code -a opencode -y
+npx github:eslam5464/engineering-skills
 ```
 
-The second command installs the structure review that `review-task` reads. It is
-an MIT licensed skill by Cursor and is not copied into this repo. Without it,
-`review-task` falls back to `engineering-standards` and says so.
+This installs the skills above, and the ones they rely on, for Claude Code and
+OpenCode in all your projects. Then it prints a few lines to add to your global
+instructions. It does not edit that file for you.
 
-Run the first command again to update and to pick up new skills. Add `--copy` if
-your system cannot create symbolic links.
+Run it again to update everything. Add `--copy` if your system cannot create
+symbolic links, or `--dry-run` to see the commands first.
+
+| Also installed | From | License | Used for |
+|---|---|---|---|
+| `grilling`, `domain-modeling` | mattpocock/skills | MIT | The interview in `plan-task` |
+| `grill-with-docs` | mattpocock/skills | MIT | The same interview, when you type it |
+| `tdd` | mattpocock/skills | MIT | Writing code test first |
+| `diagnosing-bugs` | mattpocock/skills | MIT | Finding the cause before fixing |
+| `handoff` | mattpocock/skills | MIT | Moving to a new session, when you type it |
+| `thermo-nuclear-code-quality-review` | cursor/plugins | MIT | The structure part of `review-task` |
+| `caveman` | juliusbrussee/caveman | Apache-2.0 | Short chat replies |
+| `eli5` | dreambigou/eli5 | MIT | Explaining to a chosen audience |
+
+These come from their authors at their newest version, and nothing is copied into
+this repo. Skills run with your agent's permissions, so read the changes when you
+update.
+
+**Not included on purpose**
+
+- `implement` and `code-review` from mattpocock/skills do the same jobs as the
+  skills here, and an agent would have to guess between them.
+- `graphify` asks to be used for every codebase question and installs Python
+  packages. Add it only to a large or unfamiliar project, from inside that project:
+
+  ```bash
+  npx skills add graphify-labs/graphify --skill graphify -a claude-code -a opencode -y
+  ```
 
 ## Rules for this repo
 
