@@ -14,11 +14,12 @@ npx github:eslam5464/engineering-skills
 
 ## 🔁 The loop
 
-*Four steps. You decide at every arrow that matters.*
+*Set up once. Then four steps for every task, and you decide what matters.*
 
 ```mermaid
 flowchart LR
-    idea([Your idea]) --> plan[plan-task]
+    setup[setup-project] -->|once per project| plan[plan-task]
+    idea([Your idea]) --> plan
     plan -->|you approve| build[implement-task]
     build --> review[review-task]
     review -->|bugs fixed| finish[finalize-task]
@@ -29,14 +30,14 @@ flowchart LR
 After you approve the plan, the other steps run on their own. They stop only for a
 real question or a risky change.
 
-| Skill | Say this | You get | |
-|---|---|---|---|
-| `plan-task` | "I want to add discounts" | Short questions, then a plan to approve | ✅ |
-| `implement-task` | "Build the plan" | One working slice at a time, tests first | ✅ |
-| `review-task` | "Review my branch" | Proven bugs fixed, everything else reported | ✅ |
-| `finalize-task` | "Is it done?" | Proof from real use, tidy docs and a summary report | ✅ |
-| `engineering-standards` | "Where should this code go?" | The rules that all the others follow | ✅ |
-| `setup-project` | "Set up this project" | Project rules in one `AGENTS.md` | 🚧 |
+| Skill | Say this | You get |
+|---|---|---|
+| `setup-project` | "Set up this project" or "I have an app idea" | Once per project: agreed spec, screens and architecture, or tested rules for existing code |
+| `plan-task` | "I want to add discounts" | Short questions, then a plan to approve |
+| `implement-task` | "Build the plan" | One working slice at a time, tests first |
+| `review-task` | "Review my branch" | Proven bugs fixed, everything else reported |
+| `finalize-task` | "Is it done?" | Proof from real use, tidy docs and a summary report |
+| `engineering-standards` | "Where should this code go?" | The rules that all the others follow |
 
 Call one by name: `/plan-task` in Claude Code, `$plan-task` in Codex, or just ask
 for it in any of them.
