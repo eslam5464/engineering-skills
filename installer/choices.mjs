@@ -34,7 +34,7 @@ export const OTHER_SKILLS = [
   },
   { name: "diagnosing-bugs", repo: "mattpocock/skills", use: "the cause before the fix, in implement-task" },
   { name: "handoff", repo: "mattpocock/skills", use: "moving to a new session, when you call it" },
-  { name: "thermo-nuclear-code-quality-review", repo: "cursor/plugins", use: "the structure part of review-task" },
+  { name: "thermo-nuclear-code-quality-review", repo: "cursor/plugins", use: "a very strict structure review, when you call it" },
   { name: "frontend-design", repo: "anthropics/skills", use: "the design of new or changed screens" },
   { name: "caveman", repo: "juliusbrussee/caveman", use: "short chat replies" },
   { name: "eli5", repo: "dreambigou/eli5", use: "explaining to anyone" },

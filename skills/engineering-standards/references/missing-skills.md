@@ -20,7 +20,7 @@ Several missing skills are one question. It counts toward the three questions of
 | `grill-with-docs` | mattpocock/skills | Only when the user calls it |
 | `diagnosing-bugs` | mattpocock/skills | The cause before the fix |
 | `handoff` | mattpocock/skills | Only when the user calls it |
-| `thermo-nuclear-code-quality-review` | cursor/plugins | The structure review |
+| `thermo-nuclear-code-quality-review` | cursor/plugins | Only when the user calls it |
 | `frontend-design` | anthropics/skills | Design of screens |
 | `caveman` | juliusbrussee/caveman | Short chat replies |
 | `eli5` | dreambigou/eli5 | Explaining to anyone |

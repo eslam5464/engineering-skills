@@ -137,7 +137,7 @@ after you type yes.
 | `tdd` | mattpocock/skills | MIT | Tests before code |
 | `diagnosing-bugs` | mattpocock/skills | MIT | The cause before the fix |
 | `handoff` | mattpocock/skills | MIT | Moving to a new session, when you call it |
-| `thermo-nuclear-code-quality-review` | cursor/plugins | MIT | The structure part of `review-task` |
+| `thermo-nuclear-code-quality-review` | cursor/plugins | MIT | A very strict structure review, when you call it |
 | `frontend-design` | anthropics/skills | Apache-2.0 | New and changed screens. A project's own look wins |
 | `caveman` | juliusbrussee/caveman | Apache-2.0 | Short chat replies |
 | `eli5` | dreambigou/eli5 | MIT | Explaining to anyone |

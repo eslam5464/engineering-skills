@@ -116,8 +116,8 @@ Use [references/agents-template.md](references/agents-template.md). Keep it unde
 
 One question, after the others: put the skills into Git and ignore the link and the tool
 settings, as in [references/layout.md](references/layout.md), write the shared rules, add the
-hook that removes AI credit, following `references/git.md` in `engineering-standards`, and
-for a new project run `git init`. Leave out what is already done. The question holds the
+hook and the tool setting that remove AI credit, following `references/git.md` in
+`engineering-standards`, and for a new project run `git init`. Leave out what is already done. The question holds the
 full text of the shared rules, from `rules.mjs show`. Nobody can approve rules unseen.
 
 ## 6. Save and report
