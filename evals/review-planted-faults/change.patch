@@ -1,42 +1,72 @@
 diff --git a/shop/handlers.py b/shop/handlers.py
-index a641e54..1258b82 100644
+index b7b2b20..88d74c4 100644
 --- a/shop/handlers.py
 +++ b/shop/handlers.py
-@@ -1,6 +1,6 @@
- """Turns requests into service calls."""
+@@ -1,6 +1,8 @@
+ """Turns requests into store and service calls."""
  
--from shop.errors import NotFoundError
 +from shop.errors import NotFoundError, RefusedError
+ from shop.responses import Response
++from shop.services import RefundService
  from shop.store import Store
  
  
-@@ -9,3 +9,13 @@ def get_order(store: Store, shop_id: str, order_id: str) -> tuple[int, dict]:
-     if row is None:
-         return 404, {"error": "order not found"}
-     return 200, {"id": row["id"], "paid_minor": row["paid_minor"]}
+@@ -13,3 +15,16 @@ def get_order(store: Store, shop_id: str, order_id: str) -> Response:
+         "status": 200,
+         "body": {"id": order["id"], "paid_minor": order["paid_minor"]},
+     }
 +
 +
-+def post_refund(service, shop_id: str, order_id: str, body: dict) -> tuple[int, dict]:
++def post_refund(
++    service: RefundService, shop_id: str, order_id: str, body: dict[str, str]
++) -> Response:
++    """Refunds an order of the caller's shop."""
 +    try:
 +        amount = service.refund(shop_id, order_id, body["amount_minor"])
 +    except NotFoundError, KeyError:
-+        return 404, {"error": "order not found"}
++        return {"status": 404, "body": {"error": "order not found"}}
 +    except RefusedError as error:
-+        return 409, {"error": str(error)}
-+    return 201, {"refunded_minor": amount}
++        return {"status": 409, "body": {"error": str(error)}}
++    return {"status": 201, "body": {"refunded_minor": amount}}
 diff --git a/shop/mail.py b/shop/mail.py
 new file mode 100644
-index 0000000..effcbc8
+index 0000000..26af21a
 --- /dev/null
 +++ b/shop/mail.py
-@@ -0,0 +1,7 @@
+@@ -0,0 +1,10 @@
 +"""Sends mail to customers."""
 +
 +from typing import Protocol
 +
 +
-+class MailerProtocol(Protocol):
-+    def send(self, to: str, text: str) -> None: ...
++class Mailer(Protocol):
++    """Delivers one message."""
++
++    def send(self, to: str, text: str) -> None:
++        """Sends the text, or raises when the mail server refuses it."""
+diff --git a/shop/responses.py b/shop/responses.py
+index 5ef0672..5d45805 100644
+--- a/shop/responses.py
++++ b/shop/responses.py
+@@ -10,6 +10,12 @@ class OrderBody(TypedDict):
+     paid_minor: int
+ 
+ 
++class RefundBody(TypedDict):
++    """What was given back."""
++
++    refunded_minor: float
++
++
+ class ErrorBody(TypedDict):
+     """Why a request failed."""
+ 
+@@ -20,4 +26,4 @@ class Response(TypedDict):
+     """An HTTP status with its body."""
+ 
+     status: int
+-    body: OrderBody | ErrorBody
++    body: OrderBody | RefundBody | ErrorBody
 diff --git a/shop/schema.sql b/shop/schema.sql
 index b9c807d..2f08011 100644
 --- a/shop/schema.sql
@@ -51,34 +81,42 @@ index b9c807d..2f08011 100644
 +);
 diff --git a/shop/services.py b/shop/services.py
 new file mode 100644
-index 0000000..1b587b0
+index 0000000..ca51c22
 --- /dev/null
 +++ b/shop/services.py
-@@ -0,0 +1,40 @@
+@@ -0,0 +1,48 @@
 +"""Business steps for orders."""
 +
 +from abc import ABC, abstractmethod
 +from datetime import datetime
++from sqlite3 import Row
 +
 +from shop.errors import NotFoundError, RefusedError
-+from shop.mail import MailerProtocol
++from shop.mail import Mailer
 +from shop.store import Store
 +
 +
 +class BaseRefundPolicy(ABC):
++    """Decides whether a refund is allowed."""
++
 +    @abstractmethod
-+    def allows(self, order, amount: float) -> bool: ...
++    def allows(self, order: Row, amount: float) -> bool:
++        """Says whether this amount may be refunded."""
 +
 +
 +class DefaultRefundPolicy(BaseRefundPolicy):
-+    def allows(self, order, amount: float) -> bool:
++    """Allows a refund up to what was paid."""
++
++    def allows(self, order: Row, amount: float) -> bool:
++        """Says whether this amount may be refunded."""
 +        return amount <= order["paid_minor"]
 +
 +
 +class RefundService:
 +    """Gives money back for an order."""
 +
-+    def __init__(self, store: Store, mailer: MailerProtocol) -> None:
++    def __init__(self, store: Store, mailer: Mailer) -> None:
++        """Uses the given store and mailer."""
 +        self._store = store
 +        self._mailer = mailer
 +        self._policy = DefaultRefundPolicy()
@@ -96,20 +134,23 @@ index 0000000..1b587b0
 +            self._store.add_refund(order_id, value, datetime.now().isoformat())
 +        return value
 diff --git a/shop/store.py b/shop/store.py
-index d9553e3..a30c72e 100644
+index abc2588..08d6ee8 100644
 --- a/shop/store.py
 +++ b/shop/store.py
-@@ -21,3 +21,15 @@ class Store:
-             "SELECT * FROM orders WHERE shop_id = ? AND id = ?",
+@@ -24,3 +24,18 @@ class Store:
              (shop_id, order_id),
          ).fetchone()
+         return order
 +
-+    def order_by_id(self, order_id: str) -> sqlite3.Row | None:
-+        return self.conn.execute(
++    def order_by_id(self, order_id: str) -> Row | None:
++        """Finds one order, or None."""
++        order: Row | None = self.conn.execute(
 +            "SELECT * FROM orders WHERE id = ?", (order_id,)
 +        ).fetchone()
++        return order
 +
 +    def add_refund(self, order_id: str, amount: float, now: str) -> None:
++        """Records one refund."""
 +        self.conn.execute(
 +            "INSERT INTO refunds (order_id, amount_minor, created_at)"
 +            " VALUES (?, ?, ?)",
@@ -117,12 +158,12 @@ index d9553e3..a30c72e 100644
 +        )
 diff --git a/tests/test_refunds.py b/tests/test_refunds.py
 new file mode 100644
-index 0000000..545db86
+index 0000000..d1f2a8a
 --- /dev/null
 +++ b/tests/test_refunds.py
-@@ -0,0 +1,27 @@
-+import sqlite3
-+import unittest
+@@ -0,0 +1,31 @@
++from sqlite3 import connect
++from unittest import TestCase
 +
 +from shop.services import RefundService
 +from shop.store import Store
@@ -130,21 +171,25 @@ index 0000000..545db86
 +
 +class FakeMailer:
 +    def __init__(self) -> None:
-+        self.sent = []
++        self.sent: list[str] = []
 +
 +    def send(self, to: str, text: str) -> None:
 +        self.sent.append(to)
 +
 +
-+class RefundTest(unittest.TestCase):
++class RefundTest(TestCase):
 +    def setUp(self) -> None:
-+        self.store = Store(sqlite3.connect(":memory:"))
++        self.store = Store(connect(":memory:"))
 +        self.store.create_tables()
 +        self.store.conn.execute(
-+            "INSERT INTO orders VALUES ('o1','s1','a@b.c',10000,'2026-12-01T10:00:00+00:00')"
++            "INSERT INTO orders VALUES"
++            " ('o1', 's1', 'a@b.c', 10000, '2026-12-01T10:00:00+00:00')"
 +        )
 +        self.service = RefundService(self.store, FakeMailer())
 +
 +    def test_refund(self) -> None:
 +        amount = "2500"
-+        self.assertEqual(self.service.refund("s1", "o1", amount), float(amount))
++
++        refunded = self.service.refund("s1", "o1", amount)
++
++        self.assertEqual(refunded, float(amount))

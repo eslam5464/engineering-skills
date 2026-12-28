@@ -1,0 +1,15 @@
+line-length = 80
+target-version = "py312" # the GitHub runner's python3
+extend-exclude = ["evals"] # sample projects, some wrong on purpose
+
+[lint]
+select = ["ANN", "B", "C4", "D", "DTZ", "E", "F", "I", "N", "RUF", "SIM", "TID", "UP", "W"]
+
+[lint.per-file-ignores]
+"tests/**" = ["D", "E501"] # E501: commit trailers cannot be wrapped
+
+[lint.pydocstyle]
+convention = "google"
+
+[lint.flake8-tidy-imports]
+ban-relative-imports = "all"

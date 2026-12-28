@@ -1,6 +1,6 @@
 ---
 name: engineering-standards
-description: Decision rules for software design and code quality in any language, with stack files for Python and React with TypeScript. Covers when SOLID, OOP, layered, clean or hexagonal architecture, and system design techniques fit a project, and when they do not. Also covers branch names, worktrees, commit messages without AI credit, and comments. Use when planning, writing, reviewing or restructuring code, choosing an architecture or stack, creating a branch or commit, or answering "where should this code go", "is this over-engineered" or "what is the best practice here". Other workflow skills load it by name. Not needed for typo fixes, copy changes or explaining what existing code does.
+description: Decision rules for software design and code quality in any language, with stack files for Python and React with TypeScript. Covers when SOLID, OOP, layered, clean or hexagonal architecture, and system design techniques fit a project, and when they do not. Also covers branch names, worktrees, commit messages without AI credit, semantic versions, and comments. Use when planning, writing, reviewing or restructuring code, choosing an architecture or stack, creating a branch or commit, or answering "where should this code go", "is this over-engineered" or "what is the best practice here". Other workflow skills load it by name. Not needed for typo fixes, copy changes or explaining what existing code does.
 ---
 
 # Engineering standards
@@ -33,7 +33,7 @@ Find the stack from the files in the area you are changing.
 | `pyproject.toml`, `*.py` | [references/python.md](references/python.md) |
 | `package.json` with `react`, `*.tsx` | [references/react.md](references/react.md) |
 | New project, new module, or a question about layers | [references/architecture.md](references/architecture.md) |
-| Creating a branch or worktree, committing, or opening a pull request | [references/git.md](references/git.md) |
+| Creating a branch or worktree, committing, opening a pull request, or choosing a version | [references/git.md](references/git.md) |
 | The change crosses a process, a network or a data store | [references/system-design.md](references/system-design.md) |
 
 For a stack with no file here, use this page, follow the official style guide and
@@ -59,6 +59,12 @@ documentation of that stack, and tell the user that no stack file exists yet.
 - **Errors are specific and visible.** Never swallow one. Handle it where
   something useful can be done, and otherwise let it travel.
 - **Names say what the thing is for.** Comments say why.
+- **Write for the person who debugs it at night.** Take the plain solution over the
+  clever one. One step per line, a named value for each step, early returns, and
+  error messages that carry the values that explain them. A short comment goes
+  where a business rule or a tricky step would make a reader stop.
+- **Name every value you hand over.** No return value or argument whose parts the
+  reader must know by position.
 
 ## Best practices
 

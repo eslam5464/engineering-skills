@@ -1,4 +1,4 @@
-# Branches, commits and comments
+# Branches, commits, versions and comments
 
 The project's own rules win, such as a contributing guide or a commit linter. Look
 at the last ten branches and commits before choosing a style.
@@ -51,6 +51,31 @@ branch name, keep it and say so.
 - Mark a breaking change with `!` and a `BREAKING CHANGE:` footer.
 - Stage files by name, and read the staged diff before committing.
 - Use the same style for pull request titles.
+
+## Versions
+
+[Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`. The commits since
+the last version decide the next one:
+
+| Commits include | Raise | Example |
+|---|---|---|
+| A breaking change (`!`) | MAJOR | `1.4.2` to `2.0.0` |
+| `feat`, nothing breaking | MINOR | `1.4.2` to `1.5.0` |
+| Only `fix`, or a change users cannot see that must ship | PATCH | `1.4.2` to `1.4.3` |
+
+- For an app, breaking means that something users or other systems rely on stops
+  working without action from them: the API, saved data and files, settings, or
+  the systems it runs on. A redesigned screen alone is not breaking.
+- Start at `0.1.0`. Before `1.0.0`, a breaking change raises MINOR. Go to `1.0.0`
+  when real users depend on it, and ask the user before doing so.
+- Test versions look like `2.0.0-beta.1`. A database migration that cannot be
+  undone is called out in the release notes, whatever the number.
+- Keep the version in one place, such as `pyproject.toml` or `package.json`, and
+  let the app read it from there.
+- Tag the released commit on the default branch as `v1.5.0`. Never move or reuse a
+  tag. A bad release is fixed by a new version.
+- Propose the next version with the commits behind it. Tag or publish only when
+  the user approves.
 
 ## No AI credit
 

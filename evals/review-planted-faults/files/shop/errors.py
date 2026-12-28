@@ -2,7 +2,7 @@
 
 
 class NotFoundError(Exception):
-    """No such record for this shop."""
+    """This shop has no such record."""
 
 
 class RefusedError(Exception):

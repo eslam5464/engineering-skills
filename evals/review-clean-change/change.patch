@@ -1,35 +1,71 @@
 diff --git a/shop/handlers.py b/shop/handlers.py
-index a641e54..5f1d43e 100644
+index b7b2b20..b0aff71 100644
 --- a/shop/handlers.py
 +++ b/shop/handlers.py
-@@ -9,3 +9,16 @@ def get_order(store: Store, shop_id: str, order_id: str) -> tuple[int, dict]:
-     if row is None:
-         return 404, {"error": "order not found"}
-     return 200, {"id": row["id"], "paid_minor": row["paid_minor"]}
+@@ -1,6 +1,6 @@
+ """Turns requests into store and service calls."""
+ 
+-from shop.responses import Response
++from shop.responses import OrderBody, Response
+ from shop.store import Store
+ 
+ 
+@@ -13,3 +13,19 @@ def get_order(store: Store, shop_id: str, order_id: str) -> Response:
+         "status": 200,
+         "body": {"id": order["id"], "paid_minor": order["paid_minor"]},
+     }
 +
 +
-+def list_orders(store: Store, shop_id: str, query: dict[str, str]) -> tuple[int, dict]:
++def list_orders(store: Store, shop_id: str, query: dict[str, str]) -> Response:
++    """Lists the newest orders of the caller's shop, or 400 for a bad limit."""
 +    try:
 +        limit = int(query.get("limit", "20"))
 +    except ValueError, TypeError:
-+        return 400, {"error": "limit must be a number"}
++        return {"status": 400, "body": {"error": "limit must be a number"}}
 +    if not 1 <= limit <= 100:
-+        return 400, {"error": "limit must be 1 to 100"}
-+    rows = store.latest_orders(shop_id, limit)
-+    return 200, {
-+        "orders": [{"id": r["id"], "paid_minor": r["paid_minor"]} for r in rows]
-+    }
++        return {"status": 400, "body": {"error": "limit must be 1 to 100"}}
++
++    orders: list[OrderBody] = [
++        {"id": order["id"], "paid_minor": order["paid_minor"]}
++        for order in store.latest_orders(shop_id, limit)
++    ]
++    return {"status": 200, "body": {"orders": orders}}
+diff --git a/shop/responses.py b/shop/responses.py
+index 5ef0672..39a9739 100644
+--- a/shop/responses.py
++++ b/shop/responses.py
+@@ -10,6 +10,12 @@ class OrderBody(TypedDict):
+     paid_minor: int
+ 
+ 
++class OrderListBody(TypedDict):
++    """Orders, newest payment first."""
++
++    orders: list[OrderBody]
++
++
+ class ErrorBody(TypedDict):
+     """Why a request failed."""
+ 
+@@ -20,4 +26,4 @@ class Response(TypedDict):
+     """An HTTP status with its body."""
+ 
+     status: int
+-    body: OrderBody | ErrorBody
++    body: OrderBody | OrderListBody | ErrorBody
 diff --git a/shop/store.py b/shop/store.py
-index d9553e3..3afb9e1 100644
+index abc2588..90d1403 100644
 --- a/shop/store.py
 +++ b/shop/store.py
-@@ -21,3 +21,11 @@ class Store:
-             "SELECT * FROM orders WHERE shop_id = ? AND id = ?",
+@@ -24,3 +24,13 @@ class Store:
              (shop_id, order_id),
          ).fetchone()
+         return order
 +
-+    def latest_orders(self, shop_id: str, limit: int) -> list[sqlite3.Row]:
-+        # paid_at is always UTC ISO text of one length, so text order is time order.
++    def latest_orders(self, shop_id: str, limit: int) -> list[Row]:
++        """Lists this shop's orders, newest payment first."""
++        # paid_at is always UTC ISO text of one length, so text order is time
++        # order.
 +        return self.conn.execute(
 +            "SELECT * FROM orders WHERE shop_id = ?"
 +            " ORDER BY paid_at DESC, id LIMIT ?",
@@ -37,20 +73,20 @@ index d9553e3..3afb9e1 100644
 +        ).fetchall()
 diff --git a/tests/test_order_list.py b/tests/test_order_list.py
 new file mode 100644
-index 0000000..b09f825
+index 0000000..f81a628
 --- /dev/null
 +++ b/tests/test_order_list.py
-@@ -0,0 +1,36 @@
-+import sqlite3
-+import unittest
+@@ -0,0 +1,44 @@
++from sqlite3 import connect
++from unittest import TestCase
 +
 +from shop.handlers import list_orders
 +from shop.store import Store
 +
 +
-+class OrderListTest(unittest.TestCase):
++class OrderListTest(TestCase):
 +    def setUp(self) -> None:
-+        self.store = Store(sqlite3.connect(":memory:"))
++        self.store = Store(connect(":memory:"))
 +        self.store.create_tables()
 +        self.store.conn.executemany(
 +            "INSERT INTO orders VALUES (?, ?, 'a@b.c', 10000, ?)",
@@ -63,9 +99,12 @@ index 0000000..b09f825
 +        )
 +
 +    def ids(self, **query: str) -> list[str]:
-+        status, body = list_orders(self.store, "s1", query)
-+        self.assertEqual(status, 200)
-+        return [order["id"] for order in body["orders"]]
++        response = list_orders(self.store, "s1", query)
++        self.assertEqual(response["status"], 200)
++        return [order["id"] for order in response["body"]["orders"]]
++
++    def status(self, limit: str) -> int:
++        return list_orders(self.store, "s1", {"limit": limit})["status"]
 +
 +    def test_newest_first_own_shop_only_with_stable_ties(self) -> None:
 +        self.assertEqual(self.ids(), ["new-a", "new-b", "old"])
@@ -73,7 +112,12 @@ index 0000000..b09f825
 +    def test_limit_cuts_the_list(self) -> None:
 +        self.assertEqual(self.ids(limit="1"), ["new-a"])
 +
-+    def test_edges_of_limit(self) -> None:
-+        for limit, status in [("0", 400), ("1", 200), ("100", 200), ("101", 400), ("x", 400)]:
++    def test_limit_accepts_1_to_100(self) -> None:
++        for limit in ["1", "100"]:
 +            with self.subTest(limit=limit):
-+                self.assertEqual(list_orders(self.store, "s1", {"limit": limit})[0], status)
++                self.assertEqual(self.status(limit), 200)
++
++    def test_limit_refuses_everything_else(self) -> None:
++        for limit in ["0", "101", "x"]:
++            with self.subTest(limit=limit):
++                self.assertEqual(self.status(limit), 400)

@@ -1,23 +1,26 @@
 """Every SQL statement."""
 
-import sqlite3
 from pathlib import Path
+from sqlite3 import Connection, Row
 
 
 class Store:
     """Reads and writes orders. The caller owns the transaction."""
 
-    def __init__(self, conn: sqlite3.Connection) -> None:
+    def __init__(self, conn: Connection) -> None:
+        """Uses an open connection and makes its rows readable by name."""
         self.conn = conn
-        self.conn.row_factory = sqlite3.Row
+        self.conn.row_factory = Row
 
     def create_tables(self) -> None:
-        self.conn.executescript(
-            (Path(__file__).parent / "schema.sql").read_text()
-        )
+        """Creates every table in an empty database."""
+        schema = Path(__file__).parent / "schema.sql"
+        self.conn.executescript(schema.read_text(encoding="utf-8"))
 
-    def order(self, shop_id: str, order_id: str) -> sqlite3.Row | None:
-        return self.conn.execute(
+    def order(self, shop_id: str, order_id: str) -> Row | None:
+        """Finds one order of this shop, or None."""
+        order: Row | None = self.conn.execute(
             "SELECT * FROM orders WHERE shop_id = ? AND id = ?",
             (shop_id, order_id),
         ).fetchone()
+        return order

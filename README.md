@@ -5,7 +5,7 @@ They work in Claude Code, OpenCode and other tools that read `SKILL.md` files.
 
 | Skill | Job | Status |
 |---|---|---|
-| `engineering-standards` | Rules for choosing a design, with Python, React and Git files | Ready to try |
+| `engineering-standards` | Rules for choosing a design, with files for Python, React, and Git with versions | Ready to try |
 | `review-task` | Correctness review, then structure review, then a report | Ready to try |
 | `plan-task` | Reads the project, interviews you in short rounds, writes a plan for approval | Ready to try |
 | `implement-task` | Build one slice at a time, tests first | Planned |
@@ -71,4 +71,5 @@ one row to the table in `SKILL.md`, and add a test case.
 ```bash
 python3 scripts/check.py
 python3 tests/commit_msg_test.py
+uvx ruff check . && uvx ruff format --check scripts tests
 ```
