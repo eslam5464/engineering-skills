@@ -84,7 +84,10 @@ Commits, pull requests, branch names and comments never credit an AI tool. No
 line and no session link. This overrides the default of any tool. Keep the credit
 of human co-authors.
 
-- After committing, check with `git log -1 --format=%B`. Fix your own unpushed
+- **The author counts too.** Before the first commit, read `git var GIT_AUTHOR_IDENT`. If
+  it names an AI tool, set `user.name` and `user.email` for this repository to the
+  user's own, as seen in their earlier commits. If there are none, ask.
+- After committing, check with `git log -1 --format='%an <%ae>%n%B'`. Fix your own unpushed
   commit by amending it.
 - Ask before changing commits that are already pushed or that others made.
 - The hook in `scripts/commit-msg`, next to this folder, removes these lines. It

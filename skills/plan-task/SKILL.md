@@ -77,7 +77,13 @@ hard to reverse, surprising later, and a real trade-off.
 ## 5. Write the plan
 
 Save it where the project keeps plans, or in `docs/plans/<short-name>.md`. The
-person or agent who builds it will not see this chat, so it must stand alone.
+person or agent who builds it will not see this chat, so it must stand alone. Do not
+send them to a skill or a tool that is not in the repo. Write the rule or the command
+into the plan instead.
+
+A plan has two readers, so it has two parts. **Part 1 is what the user approves**, and
+it fits on about one page, also for a large task. **Part 2 is for the builder.** A
+choice that the user should know about never appears only in part 2.
 
 ```markdown
 # Plan: <name>
@@ -85,6 +91,8 @@ person or agent who builds it will not see this chat, so it must stand alone.
 Status: draft
 Branch: <type/short-description, from the git rules in engineering-standards>
 Goal: <who gets what, in one or two sentences>
+
+# Part 1: to approve
 
 ## Requirements
 1. <behavior that can be tested, including failure cases>
@@ -97,6 +105,18 @@ Goal: <who gets what, in one or two sentences>
 |---|---|---|
 | | | you / delegated / project rule |
 
+## Steps in short
+1. <what works after this step>
+
+## Stops
+<steps that need approval when reached: deleting or rewriting stored data,
+breaking a public API, changing sign-in or permissions, adding a paid service>
+
+## Not proven
+- <what could not be checked here, and who can check it>
+
+# Part 2: for the builder
+
 ## Design
 <files and layers that change, data and API shapes, and what stays the same>
 
@@ -105,10 +125,6 @@ Goal: <who gets what, in one or two sentences>
    - Files:
    - Tests: <the public function or endpoint, and the cases it must cover>
    - Covers requirements: <numbers>
-
-## Stops
-<steps that need approval when reached: deleting or rewriting stored data,
-breaking a public API, changing sign-in or permissions, adding a paid service>
 
 ## Defaults used
 - <small detail>: <choice>, copied from <file>
@@ -119,12 +135,14 @@ the call to make, and what should be seen>
 ```
 
 Each step is a thin slice through all the layers it needs, so that something works
-after every step. The tests listed here are the ones the user approves, so the
-builder does not have to ask about them again.
+after every step. Approving the plan also approves the tests in part 2, so the
+builder does not ask about them again. Say so when you ask for approval.
 
 ## 6. Check it before showing it
 
 - Every requirement has a step and a test.
+- The API and data shapes can carry everything that the screens and errors must show.
+- Two requests at the same moment are covered wherever data is changed.
 - Every file and function named as existing does exist.
 - No "to be decided", no "handle errors properly", no step that says "etc".
 - Everything in Decisions was found, answered or delegated. Nothing was guessed.
@@ -132,7 +150,9 @@ builder does not have to ask about them again.
 For a large task, also give the plan and the project rules to a fresh read-only
 agent, following your normal rules for delegating. Ask only for missing
 requirements, contradictions, unhandled failures, security or data risks, and
-choices that are costly to undo. Fix the clear ones. Turn the rest into questions.
+choices that are costly to undo. Ask it to try the riskiest claims, not only read them.
+Fix the clear ones. Turn the rest into questions. If you cannot start another agent, say
+so when you ask for approval, so that the user can have the plan reviewed.
 
 ## 7. Get approval
 
