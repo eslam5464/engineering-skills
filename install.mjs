@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Installs these skills, and the ones they rely on, for Claude Code and OpenCode.
+// Installs these skills, and the ones they rely on, for Claude Code, Codex and OpenCode.
 import { spawnSync } from "node:child_process";
 import { parseArgs } from "node:util";
 
 const INSTALLER = "skills@1.12.2";
-const AGENTS = ["claude-code", "opencode"];
+const AGENTS = ["claude-code", "codex", "opencode"];
 const MIN_NODE = [22, 20];
 
 const SOURCES = [
@@ -18,7 +18,9 @@ const SOURCES = [
   { repo: "dreambigou/eli5", skills: ["eli5"] },
 ];
 
-const GLOBAL_RULES = `- At the start of every session, load the \`caveman\` skill at level \`full\`. Use it
+const GLOBAL_RULES = `- Use the \`plan-task\` skill before building or changing a feature, and the
+  \`review-task\` skill before a commit or pull request.
+- At the start of every session, load the \`caveman\` skill at level \`full\`. Use it
   for chat only. Questions to me, plans, reports, code, docs, commits and warnings
   stay in normal English.
 - When you need decisions from me, ask at most 3 related questions per round, each
@@ -79,9 +81,12 @@ function main() {
   console.log(`
 Three steps are left for you.
 
-1. Add these lines to ~/.claude/CLAUDE.md. OpenCode reads
-   that file too, unless you have ~/.config/opencode/AGENTS.md. Then add them there
-   as well:
+1. Add these lines to the global instructions of each tool you use:
+
+   Claude Code   ~/.claude/CLAUDE.md
+   Codex         ~/.codex/AGENTS.md
+   OpenCode      ~/.config/opencode/AGENTS.md
+                 (without that file, OpenCode reads ~/.claude/CLAUDE.md)
 
 ${GLOBAL_RULES}
 
