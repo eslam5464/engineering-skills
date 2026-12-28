@@ -88,10 +88,17 @@ class Response(TypedDict):
     body: OrderBody | ErrorBody
 ```
 
-**Docstrings.** Google format. Every module, public class, public function, and
-anything long or not obvious has one: a one-line summary, then `Args:`,
-`Returns:`, `Yields:` and `Raises:` when they add something the signature does not
-say, such as the unit, the range or what `None` means. Test methods need none.
+**Docstrings.** Google format, and as short as the function allows.
+
+- **Simple function:** one line that says what it does. Add no sections, because they
+  would only repeat the signature and make the file longer.
+- **Function that starts to be complex:** add the sections that help the reader. Signs
+  are several steps or branches, exceptions the caller must handle, `*args` or
+  `**kwargs`, or a value whose unit, range or `None` the signature cannot explain.
+
+Once a function needs sections, describe all its parameters, its result and its
+exceptions, not only some. [docstrings.md](docstrings.md) shows every section in use.
+This is a judgment, so no tool enforces it. Test functions need no docstring.
 
 **Comments.** Put a short one above a business rule, a tricky step or a surprising
 line, saying why it is there. Do not repeat what the code says.
