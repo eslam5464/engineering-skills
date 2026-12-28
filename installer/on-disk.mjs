@@ -1,88 +1,76 @@
 // Compares what is on disk with what this installer added, so that a skill the user
 // made is never replaced or removed by accident. It only reads.
-import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { existsSync, lstatSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
-import { OWN_SKILLS, skillsFolder } from "./choices.mjs";
-import { installedByUs } from "./removal.mjs";
+import { isSameContent, realFolder } from "../skills/setup-project/scripts/link.mjs";
+import { OTHER_SKILLS, OWN_REPO } from "./choices.mjs";
 
-const SKILL_FOLDERS = [".agents/skills", ".claude/skills"];
+// On Windows the names pass through a shell, so nothing else is accepted.
+const SAFE_NAME = /^[a-z0-9][a-z0-9-]*$/;
+
+function isSameSource(a, b) {
+  return typeof a === "string" && a.toLowerCase() === b.toLowerCase();
+}
 
 /**
- * Follows a link to the real skill.
+ * Picks our skills from everything that is installed.
  *
- * On Windows, Git often writes a committed link as a small text file that holds the
- * target, such as "../../.agents/skills/tdd". That file is followed too.
+ * @param {{ name: string, source: string | null, path: string }[]} installed What
+ *   `skills list --json` prints.
+ * @param {string} ownSource Our repo, or its replacement in tests.
+ * @returns {{ name: string, source: string, path: string }[]} Skills that came from
+ *   our repo, or from the sources that our installer uses. A skill with the same
+ *   name from another source, or without a source, is the user's own.
  */
-function realSkill(path) {
-  const real = realpathSync(path);
-  if (statSync(real).isDirectory()) return real;
-  const target = join(dirname(real), readFileSync(real, "utf8").trim());
-  return existsSync(target) && statSync(target).isDirectory() ? realpathSync(target) : real;
-}
-
-/** Lists every file of a skill, with its content, in a fixed order. */
-function contents(folder) {
-  if (!statSync(folder).isDirectory()) return [["", readFileSync(folder).toString("base64")]];
-  return readdirSync(folder, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => join(entry.parentPath, entry.name))
-    .sort()
-    .map((file) => [file.slice(folder.length), readFileSync(file).toString("base64")]);
-}
-
-function isSameContent(a, b) {
-  return JSON.stringify(contents(a)) === JSON.stringify(contents(b));
+export function installedByUs(installed, ownSource = OWN_REPO) {
+  return installed.filter(
+    ({ name, source }) =>
+      SAFE_NAME.test(name) &&
+      (isSameSource(source, ownSource) ||
+        OTHER_SKILLS.some((skill) => skill.name === name && isSameSource(source, skill.repo))),
+  );
 }
 
 /**
  * Tells whether two different skills share one name in `.agents` and `.claude`.
  *
- * The skills tool lists only one of them, but removes both.
+ * The skills tool lists only one of them, but removes both. A copy counts as different when
+ * .claude/skills leads to a folder outside the project, even with the same content.
  *
  * @param {string} path Where the listed skill is, such as `~/.agents/skills/tdd`.
  */
 export function hasOtherSkillWithSameName(path) {
   const root = dirname(dirname(dirname(path)));
-  const paths = SKILL_FOLDERS.map((folder) => join(root, folder, basename(path))).filter((copy) => existsSync(copy));
-  const [first, second] = new Set(paths.map(realSkill));
+  const claude = join(root, ".claude", "skills");
+  const isElsewhere =
+    lstatSync(claude, { throwIfNoEntry: false })?.isSymbolicLink() === true &&
+    realFolder(claude) !== realFolder(join(root, ".agents", "skills"));
+  // The tool would follow the link and delete the skill in the user's other folder too.
+  if (isElsewhere && existsSync(join(claude, basename(path)))) return true;
+  const copies = [".agents", ".claude"].map((folder) => realFolder(join(root, folder, "skills", basename(path))));
+  const [first, second] = new Set(copies.filter((copy) => copy !== null));
   return second !== undefined && !isSameContent(first, second);
 }
 
-/**
- * Tells whether `.agents/skills` already holds skills from this installer.
- *
- * Installing for Claude Code alone would then leave an old version there.
- */
-export function usesSharedFolder(installed, ownSource) {
-  return installedByUs(installed, ownSource).some(({ path }) => basename(dirname(dirname(path))) === ".agents");
+/** Tells whether a listed skill is a copy that an older installer made for Claude Code. */
+export function isClaudeCopy({ path }) {
+  return basename(dirname(dirname(path))) === ".claude";
 }
 
 /**
  * Finds skills that an install would replace, although this installer did not add them.
  *
- * @param {{ agents: string[], project: boolean, others: string[], shared?: boolean }} choices
- * @param {{ root: string, installed: object[], ownSource?: string }} situation `root`
- *   is the home folder or the project. `installed` is what `skills list` gave.
+ * @param {string} root The home folder or the project.
+ * @param {string[]} names What will be installed.
+ * @param {{ name: string, path: string }[]} ours What `installedByUs` gave.
  * @returns {string[]} Their paths.
  */
-export function skillsToReplace(choices, { root, installed, ownSource }) {
-  const ours = installedByUs(installed, ownSource).filter(
-    ({ path }) => existsSync(path) && !hasOtherSkillWithSameName(path),
-  );
-  const isOurs = (path) =>
-    ours.some((skill) => {
-      if (basename(skill.path) !== basename(path)) return false;
-      const [listed, found] = [realSkill(skill.path), realSkill(path)];
-      return listed === found || isSameContent(listed, found);
-    });
-
-  const folders = SKILL_FOLDERS.filter(
-    (folder) =>
-      skillsFolder(choices).endsWith(folder) ||
-      (folder === ".claude/skills" && choices.agents.includes("claude-code")),
-  );
-  return folders
-    .flatMap((folder) => [...OWN_SKILLS, ...choices.others].map((name) => join(root, folder, name)))
-    .filter((path) => existsSync(path) && !isOurs(path));
+export function skillsInTheWay(root, names, ours) {
+  const isOurs = (name) =>
+    ours.some((skill) => skill.name === name && !isClaudeCopy(skill) && !hasOtherSkillWithSameName(skill.path));
+  return names
+    .filter((name) => !isOurs(name))
+    .map((name) => join(root, ".agents", "skills", name))
+    .filter((path) => existsSync(path));
 }

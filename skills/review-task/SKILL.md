@@ -15,9 +15,10 @@ Collect these before any review starts:
 
 - **Requirements:** the approved plan, the issue, or the user's own words.
 - **Diff:** against the branch it will merge into, plus uncommitted and new files.
-- **Rules:** `AGENTS.md`, `CLAUDE.md` and the decision records for that area. Files
-  from `.agents/`, `.claude/` or `.codex/`, or `skills-lock.json`, in the diff are a
-  finding, unless the user or the project agreed to share them.
+- **Rules:** `AGENTS.md`, `CLAUDE.md` and the decision records for that area. A
+  link in `.claude/skills`, or tool settings from `.claude/` or `.codex/`, in the diff are a
+  finding, unless the user or the project agreed to share them. So are changed skills in
+  `.agents/` that the task did not ask for.
 - **Standards:** load the `engineering-standards` skill by name and follow its
   loading table. If it is not installed, say so in the report and continue.
 

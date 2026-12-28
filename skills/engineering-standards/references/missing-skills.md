@@ -27,19 +27,22 @@ Several missing skills are one question. It counts toward the three questions of
 
 Offer only what is in this table. The one exception is `graphify`, which `setup-project`
 offers for a very large codebase. If one of our own skills is missing, ask the user to
-run `npx github:eslam5464/engineering-skills`.
+run `npx skills add eslam5464/engineering-skills`.
 
 **After a yes,** install that skill and nothing else:
 
 ```bash
-npx -y skills@1.12.2 add <source> -y -g --skill <skill> --agent <tool>
+npx -y skills@1.12.2 add <source> -y --copy --agent universal --skill <skill>
 ```
 
-- `<tool>` is `claude-code`, `codex` or `opencode`. Repeat `--agent` for every tool that
-  already has `engineering-standards`.
-- Leave out `-g` when `engineering-standards` is installed in this project only.
-- Then read the new `SKILL.md` from the skills folder yourself. A running session may
-  not list it yet.
+- Run it in the project's top folder. It writes to `.agents/skills`, the only real copy.
+- Add `-g` when `engineering-standards` is installed for the whole computer, in
+  `~/.agents/skills`.
+- Codex and OpenCode find it there. For Claude Code, run
+  `node .agents/skills/setup-project/scripts/link.mjs`, or the same file below `~` with `~` as
+  its last argument.
+- Then read the new `SKILL.md` from that folder yourself. A running session may not list
+  it yet.
 - If the install fails, show the error and continue as after a no.
 
 **After a no, or when nobody can answer,** work without it. Follow the rules of the skill

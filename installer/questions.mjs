@@ -1,14 +1,6 @@
-// Asks what to install. `ask` shows a text and gives the typed answer, so that
-// the tests can answer without a terminal.
-import {
-  OTHER_SKILLS,
-  PERSONAL_PATHS,
-  TOOLS,
-  isCommitted,
-  parseNumbers,
-  skillsFolder,
-  withNeededSkills,
-} from "./choices.mjs";
+// The questions. `ask` shows a text and gives the typed answer, so that the tests
+// can answer without a terminal.
+import { OTHER_SKILLS, SKILL_PATHS, TOOLS, parseNumbers, withNeededSkills } from "./choices.mjs";
 
 async function askUntilValid(ask, text, parse) {
   for (;;) {
@@ -18,102 +10,128 @@ async function askUntilValid(ask, text, parse) {
   }
 }
 
-function parseOne(answer, count) {
-  const picked = parseNumbers(answer.trim() === "" ? "1" : answer, count);
-  return picked?.length === 1 ? picked[0] : null;
-}
-
 function parseYes(answer) {
   const text = answer.trim().toLowerCase();
   if (["", "y", "yes"].includes(text)) return true;
   return ["n", "no"].includes(text) ? false : null;
 }
 
-function numbered(items) {
-  return items.map((item, index) => `  ${index + 1}. ${item}`).join("\n");
+const numbered = (items) => items.map((item, index) => `  ${index + 1}. ${item}`).join("\n");
+
+/** Asks a question that Enter answers with yes. */
+export function askYes(ask, text) {
+  return askUntilValid(ask, `\n${text} Enter for yes, n for no: `, parseYes);
+}
+
+/** Asks for a typed yes, for something that cannot be undone. */
+export async function askTypedYes(ask, text) {
+  const answer = await ask(`\n${text}\nType yes to continue, or Enter to stop: `);
+  return ["y", "yes"].includes(answer.trim().toLowerCase());
+}
+
+/** Asks to pick one option. The first one is recommended. Gives its position from 0. */
+export function askOne(ask, question, options) {
+  return askUntilValid(ask, `\n${question}\n${numbered(options)}\nA number, or Enter for 1: `, (answer) => {
+    const picked = parseNumbers(answer.trim() === "" ? "1" : answer, options.length);
+    return picked?.length === 1 ? picked[0] : null;
+  });
+}
+
+/** Asks whether the skills belong to this project or to the computer. */
+export async function askIsProject(ask, root) {
+  const picked = await askOne(ask, "Where should the skills live?", [
+    `Only in this project (recommended): ${root}
+     + Your other computers and everyone who clones it get the same versions.
+     + Every project can have its own versions and changes.
+     - You update each project on its own, and the skills are files in the repo.`,
+    `On this computer, for all projects
+     + One update for all projects, and no skill files in your repos.
+     - Versions can differ between computers, and other people do not get them.
+     - A change to a skill affects every project.`,
+  ]);
+  return picked === 0;
 }
 
 /**
- * Asks for the tools, the place, the skills by other people, and for a project
- * also what belongs in the repo.
+ * Asks for the tools, the skills by other people, and what goes into Git.
  *
  * @param {(text: string) => Promise<string>} ask
- * @param {{ project?: boolean, isRepo: boolean }} situation `project` skips the
- *   question about the place. `isRepo` tells whether this folder is in a Git repo.
- * @returns The choices, in the form of `recommendedChoices`.
+ * @param {{ isProject: boolean, isRepo: boolean, areSettingsDecided: boolean }} situation
+ *   `areSettingsDecided` when Git already tracks or ignores the tool settings.
+ * @returns The choices, in the form of `recommendedChoices`. `shareSettings` is null when
+ *   it was not asked.
  */
-export async function askChoices(ask, { project = false, isRepo }) {
+export async function askChoices(ask, { isProject, isRepo, areSettingsDecided }) {
   const tools = await askUntilValid(
     ask,
     `\nWhich tools do you use?\n${numbered(TOOLS.map((tool) => tool.name))}\nNumbers such as 1,3, or Enter for all: `,
     (answer) => parseNumbers(answer, TOOLS.length),
   );
-
-  const place = project
-    ? 1
-    : await askUntilValid(
-        ask,
-        `\nInstall for all your projects, or only here?\n${numbered(["This computer (recommended)", `Only this project: ${process.cwd()}`])}\n1 or 2, or Enter for 1: `,
-        (answer) => parseOne(answer, 2),
-      );
-
   const others = await askUntilValid(
     ask,
     `\nOur own skills are always included. Which skills by other people do you want?\n${numbered(OTHER_SKILLS.map((skill) => `${skill.name}: ${skill.use} (${skill.repo})`))}\nNumbers such as 1,2, 0 for none, or Enter for all: `,
     (answer) => parseNumbers(answer, OTHER_SKILLS.length, { allowNone: true }),
   );
 
-  const isProject = place === 1;
-  const ignore = isProject && isRepo ? await askWhatToIgnore(ask) : [];
+  let [shareSkills, shareSettings] = [true, null];
+  if (isProject && isRepo) {
+    const picked = await askOne(ask, `Should the skills (${SKILL_PATHS.join(", ")}) go into Git?`, [
+      "Yes (recommended). git pull brings the same skills to every computer",
+      "No. You run this command again on each computer",
+    ]);
+    shareSkills = picked === 0;
+    if (!areSettingsDecided) {
+      const settings = await askOne(ask, "Should your tool settings (.claude, .codex) go into Git?", [
+        "No (recommended). They are yours, and other people have their own",
+        "Yes",
+      ]);
+      shareSettings = settings === 1;
+    }
+  }
   return {
     agents: tools.map((index) => TOOLS[index].agent),
-    project: isProject,
+    isProject,
     others: withNeededSkills(others.map((index) => OTHER_SKILLS[index].name)),
-    ignore,
+    shareSkills,
+    shareSettings,
   };
 }
 
-async function askWhatToIgnore(ask) {
-  const folders = PERSONAL_PATHS.filter((path) => path.endsWith("/"));
-  const options = [
-    "Keep all of them out (recommended)",
-    "Share only skills-lock.json, which lists the skills and their versions",
-    "Share all of them",
-  ];
-  const picked = await askUntilValid(
-    ask,
-    `\nShould ${PERSONAL_PATHS.join(", ")} be part of this repo?\n${numbered(options)}\n1, 2 or 3, or Enter for 1: `,
-    (answer) => parseOne(answer, options.length),
-  );
-  return [PERSONAL_PATHS, folders, []][picked];
+/**
+ * Asks which skills the new versions may replace. Gives the ones to keep.
+ *
+ * @param {(text: string) => Promise<string>} ask
+ * @param {{ edited: string[], unknown: string[] }} found What `checkEdited` gave.
+ */
+export async function askKeepEdited(ask, { edited, unknown }) {
+  const keep = [];
+  if (edited.length > 0) {
+    const picked = await askOne(ask, `You changed these skills in this project: ${edited.join(", ")}.`, [
+      "Keep mine, and update the others (recommended)",
+      "Replace them with the new version. Your changes are lost, unless Git has them",
+    ]);
+    if (picked === 0) keep.push(...edited);
+  }
+  if (unknown.length > 0) {
+    const picked = await askOne(ask, `Could not tell whether you changed these skills: ${unknown.join(", ")}.`, [
+      "Leave them as they are (recommended)",
+      "Replace them with the new version. If you changed one, that is lost, unless Git has it",
+    ]);
+    if (picked === 0) keep.push(...unknown);
+  }
+  return keep;
 }
 
-/** Shows what will be installed. */
-export function summary(choices, commands) {
-  const names = TOOLS.filter((tool) => choices.agents.includes(tool.agent)).map((tool) => tool.name);
-  const sources = commands.map(({ repo, skills }) => `  ${repo}: ${skills[0] === "*" ? "all six skills" : skills.join(", ")}`);
-  const ignored = choices.ignore.length > 0 ? `\nAdds to .gitignore: ${choices.ignore.join(", ")}` : "";
-  const files = isCommitted(choices) ? "\nAs real files, not links, because links in Git break on Windows." : "";
-  return `\nThis will be installed for ${names.join(", ")} in ${skillsFolder(choices)}:\n${sources.join("\n")}${ignored}${files}\nSkills run with your agent's permissions.`;
+/** Shows the lines that differ between two texts. */
+export function difference(before, after) {
+  const [old, now] = [before.split("\n"), after.split("\n")];
+  const gone = old.filter((line) => !now.includes(line)).map((line) => `- ${line}`);
+  const added = now.filter((line) => !old.includes(line)).map((line) => `+ ${line}`);
+  return [...gone, ...added].join("\n");
 }
 
-/** Names the skills that would be lost. */
+/** Names the user's own skills that an install would lose. */
 export function replaceWarning(paths) {
   const list = paths.map((path) => `  ${path}`).join("\n");
   return `These skills are already there and did not come from this installer:\n${list}\nInstalling replaces them, and their content is lost. Rename them to keep them.`;
-}
-
-/**
- * Asks for the final yes.
- *
- * @param {(text: string) => Promise<string>} ask
- * @param {string[]} replaced Paths of the user's own skills that would be lost. Then
- *   only a typed yes counts.
- */
-export async function askToInstall(ask, replaced = []) {
-  if (replaced.length > 0) {
-    const answer = await ask(`\n${replaceWarning(replaced)}\nType yes to replace them, or Enter to stop: `);
-    return ["y", "yes"].includes(answer.trim().toLowerCase());
-  }
-  return askUntilValid(ask, "\nInstall? Enter for yes, n for no: ", parseYes);
 }

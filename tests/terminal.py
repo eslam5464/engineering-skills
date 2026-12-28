@@ -4,14 +4,15 @@ Usage: terminal.py ANSWERS COMMAND... with the answers split by "|". It exits
 with the command's code.
 """
 
-from os import execvp, read, waitpid, waitstatus_to_exitcode, write
+from os import execvp, kill, read, waitpid, waitstatus_to_exitcode, write
 from pty import fork
 from select import select
+from signal import SIGKILL
 from sys import argv, stdout
 from sys import exit as exit_with
 from time import monotonic
 
-LIMIT_SECONDS = 60
+LIMIT_SECONDS = 20
 
 
 def main() -> int:
@@ -40,6 +41,10 @@ def main() -> int:
             break
         unanswered += output
         stdout.write(output)
+    else:
+        # It still waits, such as for an answer that the test did not expect.
+        print("\nSTOPPED: no end after", LIMIT_SECONDS, "seconds")
+        kill(process, SIGKILL)
     return waitstatus_to_exitcode(waitpid(process, 0)[1])
 
 
