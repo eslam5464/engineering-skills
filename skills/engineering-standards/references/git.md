@@ -90,12 +90,48 @@ of human co-authors.
 - The hook in `scripts/commit-msg`, next to this folder, removes these lines. It
   already runs everywhere when Git is 2.54 or newer and
   `git config --global hook.no-ai-credit.event` prints `commit-msg`.
-- If not, offer to add it to this repository. With no `commit-msg` hook and no
-  `core.hooksPath`, copy it to the path printed by
+- If not, offer to add it to this repository, in the setup question described below.
+  With no `commit-msg` hook and no `core.hooksPath`, copy it to the path printed by
   `git rev-parse --git-path hooks/commit-msg`. Otherwise add it to the hooks
   already there.
 - Some projects require contributors to say when AI was used. Removing the credit
   there breaks their rules, so stop and ask the user.
+
+## Agent folders stay out of the repo
+
+`.agents/`, `.claude/` and `.codex/` hold one person's tools and settings. Never
+stage them unless the user has said yes for this repository. `AGENTS.md` and
+`CLAUDE.md` are different: they are project rules and belong in the repo.
+
+Before your first commit in a repository, check with
+`git ls-files .agents .claude .codex` and `git check-ignore .agents .claude .codex`:
+
+| What you find | What to do |
+|---|---|
+| Ignored | Nothing |
+| Not ignored, not tracked | Ask once: "Keep the agent folders out of the repo? I recommend yes." On yes, add the three folders to `.gitignore`. On no, commit only what the user names |
+| Already tracked | Leave them. Ask whether to stop tracking them with `git rm -r --cached`, which keeps the files on disk |
+
+**Ask about repository setup in one question.** When both the folders and the AI credit
+hook need a yes, ask together: "Set this repo up: ignore the agent folders and add the
+hook that removes AI credit? I recommend yes to both." It is one question in the report,
+and it comes after the questions about the task.
+
+Until the user answers, leave the folders unstaged, carry on, and put the question in
+your report. Stage files by name, because `git add .` picks these folders up.
+
+**Turn off AI credit inside them either way.** The user has already decided this, so do
+it without asking and mention it in the report. Make sure `.claude/settings.json`
+holds the lines below. Keep every other setting in the file, and create it if it is
+missing. It works on this machine even when Git ignores it.
+
+```json
+{ "attribution": { "commit": "", "pr": "", "sessionUrl": false } }
+```
+
+If the user chose to share `.claude/`, this file is shared too, so that the rule holds
+for everyone. Codex has the same switch in `~/.codex/config.toml`:
+`commit_attribution = ""`.
 
 ## Code comments
 

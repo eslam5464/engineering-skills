@@ -28,7 +28,9 @@ const GLOBAL_RULES = `- Use the \`plan-task\` skill before building or changing 
   applies while following the \`grilling\` skill.
 - Before creating a branch or worktree, or committing, follow references/git.md in
   the \`engineering-standards\` skill. Name branches like feat/held-carts. Never
-  credit an AI tool in a commit, pull request or branch name.`;
+  credit an AI tool in a commit, pull request or branch name.
+- Keep .agents, .claude and .codex out of every repo unless I say yes for that repo.
+  Ask me once per repo.`;
 
 const TOOL_SETTINGS = `~/.claude/settings.json      "attribution": { "commit": "", "pr": "", "sessionUrl": false }
 ~/.codex/config.toml         commit_attribution = ""
