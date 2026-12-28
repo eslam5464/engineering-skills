@@ -1,0 +1,79 @@
+#!/usr/bin/env node
+// Installs these skills, and the ones they rely on, for Claude Code and OpenCode.
+import { spawnSync } from "node:child_process";
+import { parseArgs } from "node:util";
+
+const INSTALLER = "skills@1.12.2";
+const AGENTS = ["claude-code", "opencode"];
+const MIN_NODE = [22, 20];
+
+const SOURCES = [
+  { repo: process.env.ENGINEERING_SKILLS_SOURCE ?? "eslam5464/engineering-skills", skills: ["*"] },
+  {
+    repo: "mattpocock/skills",
+    skills: ["tdd", "grilling", "grill-with-docs", "domain-modeling", "diagnosing-bugs", "handoff"],
+  },
+  { repo: "cursor/plugins", skills: ["thermo-nuclear-code-quality-review"] },
+  { repo: "juliusbrussee/caveman", skills: ["caveman"] },
+  { repo: "dreambigou/eli5", skills: ["eli5"] },
+];
+
+const GLOBAL_RULES = `- At the start of every session, load the \`caveman\` skill at level \`full\`. Use it
+  for chat only. Questions to me, plans, reports, code, docs, commits and warnings
+  stay in normal English.
+- When you need decisions from me, ask at most 3 related questions per round, each
+  with a recommended answer. Never list every question at once. This limit also
+  applies while following the \`grilling\` skill.`;
+
+/** Runs npx. Windows needs a shell for npx.cmd, and every argument is a constant. */
+function runNpx(args) {
+  const options = { stdio: "inherit" };
+  const result =
+    process.platform === "win32"
+      ? spawnSync(["npx", ...args].join(" "), { ...options, shell: true })
+      : spawnSync("npx", args, options);
+  return result.status === 0;
+}
+
+function nodeIsTooOld() {
+  const [major, minor] = process.versions.node.split(".").map(Number);
+  return major < MIN_NODE[0] || (major === MIN_NODE[0] && minor < MIN_NODE[1]);
+}
+
+function main() {
+  const { values } = parseArgs({
+    options: {
+      copy: { type: "boolean", default: false },
+      "dry-run": { type: "boolean", default: false },
+    },
+  });
+  if (nodeIsTooOld()) {
+    console.error(`Node.js ${MIN_NODE.join(".")} or newer is needed. This is ${process.versions.node}.`);
+    return 1;
+  }
+
+  const failed = [];
+  for (const { repo, skills } of SOURCES) {
+    const args = ["-y", INSTALLER, "add", repo, "-g", "-y"];
+    for (const skill of skills) args.push("--skill", skill);
+    for (const agent of AGENTS) args.push("--agent", agent);
+    if (values.copy) args.push("--copy");
+    if (values["dry-run"]) console.log(`npx ${args.join(" ")}`);
+    else if (!runNpx(args)) failed.push(repo);
+  }
+  if (failed.length > 0) {
+    console.error(`\nNot installed: ${failed.join(", ")}. Fix the error above and run this again.`);
+    return 1;
+  }
+
+  console.log(`
+One step is left for you. Add these lines to ~/.claude/CLAUDE.md. OpenCode reads
+that file too, unless you have ~/.config/opencode/AGENTS.md. Then add them there
+as well:
+
+${GLOBAL_RULES}
+`);
+  return 0;
+}
+
+process.exitCode = main();

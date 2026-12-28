@@ -1,0 +1,10 @@
+{
+  "name": "engineering-skills",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Installs the engineering skills and the skills they rely on",
+  "type": "module",
+  "bin": { "engineering-skills": "install.mjs" },
+  "files": ["install.mjs"],
+  "engines": { "node": ">=22.20.0" }
+}
