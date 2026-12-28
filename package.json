@@ -2,6 +2,8 @@
   "name": "engineering-skills",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
+  "repository": "github:eslam5464/engineering-skills",
   "description": "Installs the engineering skills and the skills they rely on",
   "type": "module",
   "bin": { "engineering-skills": "install.mjs" },

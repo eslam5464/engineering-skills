@@ -9,8 +9,13 @@ writes code.
 Works in **Claude Code**, **Codex** and **OpenCode**.
 
 ```bash
-npx github:eslam5464/engineering-skills
+npx skills add eslam5464/engineering-skills
 ```
+
+Then open your project and say: **"Set up this project"**.
+
+[Install](#-install) · [The loop](#-the-loop) · [What comes with it](#-what-comes-with-it) ·
+[When something is off](#-when-something-is-off) · [License](#-license)
 
 ## 🔁 The loop
 
@@ -70,12 +75,20 @@ Your project's own `AGENTS.md` always beats these rules.
 
 ## ⚡ Install
 
-*One command, one shared copy, three tools.*
+*Quick for a first try. Full for daily use.*
 
-You need Node.js 22.20 or newer, and Git access to this repo. The command at the top
-asks which tools you use, whether to install for this computer or one project, and which
-skills by other people you want. It installs only after you say yes. Run it again to
-update.
+| | Quick | Full |
+|---|---|---|
+| Command | `npx skills add eslam5464/engineering-skills` | `npx github:eslam5464/engineering-skills` |
+| You get | The six skills above | The same, plus the skills by other people that you pick |
+| It asks | Which skills, which tools, project or computer | That, and what belongs in your repo |
+| A missing skill | The agent asks you when it needs one | You choose at the start |
+| Remove | `npx skills remove` | The same command with `--remove` |
+
+Take all six skills, because they rely on each other. Both ways need Node.js 22.20 or
+newer. While this repo is private, they also need a GitHub login that can read it.
+
+**The full command** installs only after you say yes. Run it again to update.
 
 | Option | Use it when |
 |---|---|
@@ -85,7 +98,8 @@ update.
 | `--dry-run` | You want to see the commands first |
 | `--copy` | Your system cannot create symbolic links, as on some Windows setups |
 
-It prints three short steps for you to do once, and never edits those files itself:
+At the end it prints three short steps for you to do once, and never edits those files
+itself:
 
 1. Lines for your global instructions.
 2. Settings that turn off AI credit.
@@ -144,6 +158,8 @@ needs a typed yes, and removing leaves it alone.
 | A skill appears twice in Codex | Delete the older copy in `~/.codex/skills` |
 | AI credit in a commit | Check that `git --version` is 2.54 or newer. Older versions ignore the machine-wide hook |
 | `npx` cannot find the repo | Sign in to GitHub on this machine: `gh auth login` |
+| `npx github:` still runs an old version | Empty its saved copies: `npm cache npx rm`, with npm 11 or newer. With an older npm, delete the `_npx` folder inside the path that `npm config get cache` prints |
+| Skills work on Linux but not in a Windows clone | Git turned committed links into text files. Run the full command again there |
 
 ## 🛠️ Change something
 
@@ -169,3 +185,10 @@ python3 tests/commit_msg_test.py
 node --test tests/*.test.mjs
 uvx ruff check . && uvx ruff format --check scripts tests
 ```
+
+## 📄 License
+
+[MIT](LICENSE). Use it, change it and share it, and keep the copyright line.
+
+The skills by other people are not part of this repo. Each one keeps its own license, shown
+in the table above.
