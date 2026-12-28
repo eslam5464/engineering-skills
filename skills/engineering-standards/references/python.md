@@ -37,6 +37,28 @@ This has no exceptions. When a bare name would clash or mislead, give it a clear
 alias: `from json import dumps as json_dumps`, `from sys import exit as sys_exit`.
 Never use `import *`.
 
+**Names.** Every name we choose follows this table:
+
+| What | Style | Example |
+|---|---|---|
+| Functions, methods, variables, parameters, modules, packages | `snake_case` | `list_orders` |
+| Classes, exceptions, type aliases | `CapWords` | `OrderNotFoundError` |
+| Constants | `UPPER_SNAKE_CASE` | `MAX_PAGE_SIZE` |
+| Internal to a module or class | One leading underscore | `_send` |
+
+Use whole words, and a verb for a function. The only exception is a name that a
+library looks up itself, such as `do_GET` in `http.server`, `setUp` in `unittest` or
+`visit_Name` in `ast`. Renaming one breaks the program, often without an error at
+startup. For such a name:
+
+- First ask whether another tool fits better. In a real web service, use the
+  project's web framework, where handlers have normal names. `http.server` is not
+  meant for production.
+- Keep the exact name, and say in a comment that the library requires it.
+- Keep the method short, and call a `snake_case` function that does the work.
+- If the linter complains, add `@override` when the parent class defines the method.
+  Otherwise use `# noqa: N802` on that line. Never turn the rule off for the project.
+
 **Newest syntax.** Use everything the lowest version in `requires-python` allows,
 and nothing newer. For example: `X | None`, `list[str]`, `class Box[T]`,
 `type Name = ...`, `match` for shapes, `@override`. From 3.15 also `lazy from` for
@@ -108,7 +130,7 @@ convention = "google"
 ban-relative-imports = "all"
 ```
 
-`UP` keeps the syntax new and `D` checks docstrings. Ruff has no rule for the import
+`UP` keeps the syntax new, `D` checks docstrings and `N` checks names. Ruff has no rule for the import
 style, so add this check to CI. It must print nothing:
 
 ```bash
