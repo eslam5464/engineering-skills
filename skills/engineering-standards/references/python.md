@@ -88,10 +88,36 @@ class Response(TypedDict):
     body: OrderBody | ErrorBody
 ```
 
-**Docstrings.** Google format. Every module, public class, public function, and
-anything long or not obvious has one: a one-line summary, then `Args:`,
-`Returns:`, `Yields:` and `Raises:` when they add something the signature does not
-say, such as the unit, the range or what `None` means. Test methods need none.
+**Docstrings.** Google format, and stricter than Google, which lets short functions
+skip the sections. Every module, class, function and method has one, including private
+ones and `__init__`. After the one-line summary:
+
+- `Args:` describes every parameter. `*args` and `**kwargs` keep their asterisks.
+- `Returns:` or `Yields:` describes every value given back.
+- `Raises:` lists each exception and when it happens.
+- `Attributes:` describes the public attributes of a class.
+
+Leave out a section only when there is nothing to put in it. Do not repeat the type,
+because the signature has it. Say what the type cannot: the unit, the range, what
+`None` means. Test functions need no docstring, because their names explain them.
+Update the docstring in the same change as the function.
+
+```python
+def add_sale(store: Store, *lines: SaleLine, **labels: str) -> int:
+    """Saves one sale with all its lines.
+
+    Args:
+        store: Where the sale is saved.
+        *lines: What was sold, at least one.
+        **labels: Extra text for the receipt, by label name.
+
+    Returns:
+        The total in piasters.
+
+    Raises:
+        EmptySaleError: No lines were given.
+    """
+```
 
 **Comments.** Put a short one above a business rule, a tricky step or a surprising
 line, saying why it is there. Do not repeat what the code says.
@@ -128,7 +154,17 @@ convention = "google"
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"
+
+[tool.pydoclint]
+style = "google"
+arg-type-hints-in-docstring = false
+check-return-types = false
+skip-checking-short-docstrings = false
+allow-init-docstring = true
 ```
+
+Run `pydoclint` on the source folders, not on the tests. Ruff alone does not report a
+function that has no `Args:` section at all.
 
 `UP` keeps the syntax new, `D` checks docstrings and `N` checks names. Ruff has no rule for the import
 style, so add this check to CI. It must print nothing:
