@@ -15,4 +15,6 @@ jobs:
           persist-credentials: false
       - run: python3 scripts/check.py
       - run: python3 tests/commit_msg_test.py
+      - name: Python imports names, never modules
+        run: "! git grep -nE '^[[:space:]]*(lazy )?import ' -- '*.py'"
       - run: node install.mjs --dry-run

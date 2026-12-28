@@ -1,28 +1,33 @@
 """Tests the commit-msg hook through real git commits."""
 
-import shutil
-import subprocess
-import tempfile
-import unittest
 from pathlib import Path
+from shutil import copy
+from subprocess import run
+from tempfile import TemporaryDirectory
+from unittest import TestCase, main
 
-HOOK = Path(__file__).parent.parent / "skills/engineering-standards/scripts/commit-msg"
+ROOT = Path(__file__).parent.parent
+HOOK = ROOT / "skills/engineering-standards/scripts/commit-msg"
 
 
-class CommitMsgTest(unittest.TestCase):
+class CommitMsgTest(TestCase):
     def setUp(self) -> None:
-        folder = tempfile.TemporaryDirectory()
+        folder = TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.repo = folder.name
         self.git("init", "-q")
-        shutil.copy(HOOK, Path(self.repo, ".git/hooks/commit-msg"))
+        copy(HOOK, Path(self.repo, ".git/hooks/commit-msg"))
 
     def git(self, *args: str) -> str:
         identity = ["-c", "user.name=Dev", "-c", "user.email=dev@example.com"]
-        return subprocess.run(
+        result = run(
             ["git", *identity, *args],
-            cwd=self.repo, check=True, capture_output=True, text=True,
-        ).stdout
+            cwd=self.repo,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        return result.stdout
 
     def committed(self, message: str) -> str:
         self.git("commit", "-q", "--allow-empty", "-m", message)
@@ -42,7 +47,8 @@ class CommitMsgTest(unittest.TestCase):
         ]:
             with self.subTest(line=line):
                 self.assertEqual(
-                    self.committed(f"feat: x\n\nWhy.\n\n{line}"), "feat: x\n\nWhy."
+                    self.committed(f"feat: x\n\nWhy.\n\n{line}"),
+                    "feat: x\n\nWhy.",
                 )
 
     def test_keeps_people_and_ordinary_text(self) -> None:
@@ -59,4 +65,4 @@ class CommitMsgTest(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    main()

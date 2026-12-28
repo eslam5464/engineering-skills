@@ -7,14 +7,80 @@ project's formatter, linter and type checker settings over anything here.
 
 `uv` for packages and the lock file, `ruff` for format and lint, `mypy` strict or
 the project's checker, `pytest`, and `import-linter` or `tach` once there are
-layers. Check current versions before adding any of them.
+layers. Check current versions before adding any of them. Use the newest stable
+Python that every dependency supports.
+
+## Style
+
+Follow the [Google Python Style Guide](https://google.github.io/styleguide/pyguide.html)
+for comments, docstrings, naming and 80 columns. **Imports are the exception:**
+Google imports modules, we import names.
+
+**Imports.** Import each name from its full path, from our code and from
+libraries. No relative imports, and no `import module` followed by `module.name`.
+
+```python
+# Yes
+from sqlite3 import connect
+from unittest import TestCase
+
+from shop.handlers import get_order
+
+# No
+import sqlite3
+import unittest
+
+from . import handlers
+```
+
+This has no exceptions. When a bare name would clash or mislead, give it a clear
+alias: `from json import dumps as json_dumps`, `from sys import exit as sys_exit`.
+Never use `import *`.
+
+**Newest syntax.** Use everything the lowest version in `requires-python` allows,
+and nothing newer. For example: `X | None`, `list[str]`, `class Box[T]`,
+`type Name = ...`, `match` for shapes, `@override`. From 3.15 also `lazy from` for
+slow imports, and `TypedDict` with `closed=True`. Remove `from __future__ import
+annotations` once 3.14 is the lowest version.
+
+**Data shapes.** The reader should see a name for every value.
+
+| Data | Use |
+|---|---|
+| Known keys: rows, JSON, responses, options, several return values | `TypedDict`. This is the default |
+| Needs methods, a rule it must keep, or must not change | Frozen dataclass with `slots=True` |
+| Comes from outside: requests, files, other services | Pydantic or the framework's own tool, once, where it enters |
+| Keys are data, such as totals by currency | `dict[str, int]` |
+| Many items of one kind | `list[T]`, or `tuple[T, ...]` when it must not change |
+
+- A `TypedDict` is only checked by the type checker, never at run time. Do not
+  trust one that was filled from outside data.
+- Do not return or pass a tuple whose positions mean different things, such as
+  `tuple[int, dict]`. Use a `TypedDict` with named keys.
+
+```python
+class Response(TypedDict):
+    """What a handler sends back."""
+
+    status: int
+    body: OrderBody | ErrorBody
+```
+
+**Docstrings.** Google format. Every module, public class, public function, and
+anything long or not obvious has one: a one-line summary, then `Args:`,
+`Returns:`, `Yields:` and `Raises:` when they add something the signature does not
+say, such as the unit, the range or what `None` means. Test methods need none.
+
+**Comments.** Put a short one above a business rule, a tricky step or a surprising
+line, saying why it is there. Do not repeat what the code says.
+
+**Easy to debug.** One step per line, with a named value for each step, rather
+than nested calls or a long comprehension. Return early instead of nesting. Error
+messages carry the values that explain them, but never secrets.
 
 ## Rules
 
 - Type hints on every function. `Any` needs a reason.
-- Values are frozen dataclasses. Outside data is checked where it enters, with
-  Pydantic or the framework's own tool. Do not use Pydantic for every internal
-  value.
 - Money is `Decimal` or integer minor units with a currency. Never `float`.
 - Datetimes carry a time zone. Store UTC. Take the clock as an argument when
   logic depends on it.
@@ -22,6 +88,34 @@ layers. Check current versions before adding any of them.
   point translates them.
 - `Protocol` for a real boundary. Skip abstract base classes with one child.
 - Keep imports free of side effects such as connections or file reads.
+
+## Enforce it
+
+```toml
+[tool.ruff]
+line-length = 80
+
+[tool.ruff.lint]
+select = ["ANN", "B", "C4", "D", "DTZ", "E", "F", "I", "N", "RUF", "S", "SIM", "TID", "UP", "W"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["D", "S101"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+```
+
+`UP` keeps the syntax new and `D` checks docstrings. Ruff has no rule for the import
+style, so add this check to CI. It must print nothing:
+
+```bash
+git grep -nE '^[[:space:]]*(lazy )?import ' -- '*.py'
+```
+
+No tool finds confusing tuples, so look for those in review. For an existing project, add these rules as a separate task.
 
 ## Async
 
@@ -51,5 +145,7 @@ layers. Check current versions before adding any of them.
 
 - From Python 3.14, `except A, B:` without parentheses is valid when there is no
   `as`. In older versions it is a syntax error.
+  `mypy` still calls it a syntax error when `mypy` itself runs on an older Python.
+  Run it on the version the project uses.
 - From Python 3.14, annotations are evaluated lazily, so a forward reference does
   not need quotes.
