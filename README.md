@@ -116,6 +116,9 @@ without it, tells you so, and asks again in the next task that needs it.
 **Removing:** `--remove` lists only the skills that came from this command, never your own.
 It asks for a typed yes, and also removes the machine-wide commit hook when its script goes.
 
+**Sharing skills through a repo?** They are installed as real files, not links, because Git
+on Windows turns committed links into text files that no tool can load.
+
 **Your own skills are safe.** If one of yours has the same name, installing warns you and
 needs a typed yes, and removing leaves it alone.
 

@@ -1,6 +1,14 @@
 // Asks what to install. `ask` shows a text and gives the typed answer, so that
 // the tests can answer without a terminal.
-import { OTHER_SKILLS, PERSONAL_PATHS, TOOLS, parseNumbers, skillsFolder, withNeededSkills } from "./choices.mjs";
+import {
+  OTHER_SKILLS,
+  PERSONAL_PATHS,
+  TOOLS,
+  isCommitted,
+  parseNumbers,
+  skillsFolder,
+  withNeededSkills,
+} from "./choices.mjs";
 
 async function askUntilValid(ask, text, parse) {
   for (;;) {
@@ -85,7 +93,8 @@ export function summary(choices, commands) {
   const names = TOOLS.filter((tool) => choices.agents.includes(tool.agent)).map((tool) => tool.name);
   const sources = commands.map(({ repo, skills }) => `  ${repo}: ${skills[0] === "*" ? "all six skills" : skills.join(", ")}`);
   const ignored = choices.ignore.length > 0 ? `\nAdds to .gitignore: ${choices.ignore.join(", ")}` : "";
-  return `\nThis will be installed for ${names.join(", ")} in ${skillsFolder(choices)}:\n${sources.join("\n")}${ignored}\nSkills run with your agent's permissions.`;
+  const files = isCommitted(choices) ? "\nAs real files, not links, because links in Git break on Windows." : "";
+  return `\nThis will be installed for ${names.join(", ")} in ${skillsFolder(choices)}:\n${sources.join("\n")}${ignored}${files}\nSkills run with your agent's permissions.`;
 }
 
 /** Names the skills that would be lost. */

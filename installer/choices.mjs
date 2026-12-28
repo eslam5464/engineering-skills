@@ -87,7 +87,8 @@ export function withNeededSkills(names) {
 /**
  * Lists the installs to run, one per source repo, our own first.
  *
- * @param {{ agents: string[], project: boolean, others: string[] }} choices
+ * @param {{ agents: string[], project: boolean, others: string[], shared?: boolean }} choices
+ *   `shared` also fills `.agents/skills` when only Claude Code was chosen.
  * @param {{ copy?: boolean, ownSource?: string }} options `copy` avoids symbolic
  *   links. `ownSource` replaces our repo in tests.
  * @returns {{ repo: string, skills: string[], args: string[] }[]} `args` go to npx.
@@ -105,14 +106,24 @@ export function installs(choices, { copy = false, ownSource = OWN_REPO } = {}) {
     if (!choices.project) args.push("-g");
     for (const skill of skills) args.push("--skill", skill);
     for (const agent of choices.agents) args.push("--agent", agent);
+    if (choices.shared) args.push("--agent", "universal");
     if (copy) args.push("--copy");
     return { repo, skills, args };
   });
 }
 
+/**
+ * Tells whether a project's `.claude` folder goes into Git.
+ *
+ * It then needs real files, because Git on Windows turns links into text files.
+ */
+export function isCommitted({ project, ignore }) {
+  return project && !ignore.includes(".claude/");
+}
+
 /** Gives the folder that holds the skills. Claude Code alone has its own. */
-export function skillsFolder({ agents, project }) {
-  const isClaudeAlone = agents.length === 1 && agents[0] === "claude-code";
+export function skillsFolder({ agents, project, shared = false }) {
+  const isClaudeAlone = agents.length === 1 && agents[0] === "claude-code" && !shared;
   const folder = isClaudeAlone ? ".claude/skills" : ".agents/skills";
   return project ? folder : `~/${folder}`;
 }

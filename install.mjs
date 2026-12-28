@@ -6,9 +6,9 @@ import { homedir } from "node:os";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 
-import { installs, recommendedChoices, withIgnoredPaths } from "./installer/choices.mjs";
+import { installs, isCommitted, recommendedChoices, withIgnoredPaths } from "./installer/choices.mjs";
 import { closingSteps } from "./installer/closing-steps.mjs";
-import { hasOtherSkillWithSameName, skillsToReplace } from "./installer/on-disk.mjs";
+import { hasOtherSkillWithSameName, skillsToReplace, usesSharedFolder } from "./installer/on-disk.mjs";
 import { askChoices, askToInstall, replaceWarning, summary } from "./installer/questions.mjs";
 import {
   HOOK_SECTION,
@@ -74,38 +74,47 @@ async function withTerminal(work) {
   }
 }
 
+/**
+ * Adds what the disk tells to the choices.
+ *
+ * @returns The choices, the commands, and the user's own skills that these replace.
+ */
+function planInstall(chosen, { copy, ownSource }) {
+  // Without a list, every skill that is already there counts as the user's own.
+  const installed = listInstalled(chosen.project) ?? [];
+  const choices = { ...chosen, shared: usesSharedFolder(installed, ownSource) };
+  const root = choices.project ? process.cwd() : homedir();
+  return {
+    choices,
+    commands: installs(choices, { copy: copy || isCommitted(choices), ownSource }),
+    replaced: skillsToReplace(choices, { root, installed, ownSource }),
+  };
+}
+
 /** Asks what to install. Gives null when the user says no at the end. */
 function askUser(options) {
   return withTerminal(async (ask) => {
-    const choices = await askChoices(ask, { project: options.project, isRepo: isInGitRepo() });
-    console.log(summary(choices, installs(choices, options)));
-    return (await askToInstall(ask, findReplaced(choices, options))) ? choices : null;
+    const chosen = await askChoices(ask, { project: options.project, isRepo: isInGitRepo() });
+    const plan = planInstall(chosen, options);
+    console.log(summary(plan.choices, plan.commands));
+    return (await askToInstall(ask, plan.replaced)) ? plan : null;
   });
 }
 
-/** Finds the user's own skills that this install would replace. */
-function findReplaced(choices, { ownSource }) {
-  const root = choices.project ? process.cwd() : homedir();
-  // Without a list, every skill that is already there counts as the user's own.
-  return skillsToReplace(choices, { root, installed: listInstalled(choices.project) ?? [], ownSource });
-}
-
 async function install(options) {
-  const choices = options.yes
-    ? recommendedChoices({ project: options.project, isRepo: isInGitRepo() })
-    : await askUser(options);
-  if (choices === null) {
+  const recommended = () => recommendedChoices({ project: options.project, isRepo: isInGitRepo() });
+  const plan = options.yes ? planInstall(recommended(), options) : await askUser(options);
+  if (plan === null) {
     console.log("Nothing was installed.");
     return 0;
   }
 
-  const replaced = options.yes ? findReplaced(choices, options) : [];
-  if (replaced.length > 0) {
+  const { choices, commands, replaced } = plan;
+  if (options.yes && replaced.length > 0) {
     console.error(`${replaceWarning(replaced)}\nNothing was installed. Without --yes you can decide yourself.`);
     if (!options["dry-run"]) return 1;
   }
 
-  const commands = installs(choices, options);
   if (options["dry-run"]) {
     for (const { args } of commands) console.log(`npx ${args.join(" ")}`);
     if (choices.ignore.length > 0) console.log(`Adds to .gitignore: ${choices.ignore.join(", ")}`);
