@@ -1,6 +1,6 @@
 # Plan: ask before installing skills
 
-Status: approved 2026-12-28
+Status: done 2026-12-28
 Branch: feat/ask-before-install
 Goal: nothing is installed before the user has chosen it, neither by the install
 command nor by an agent during work. What was installed can be removed again.

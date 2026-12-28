@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: plan-screen-change
+expected_outcome: |
+  Keeps the look of the page, and asks before installing frontend-design when it is missing.
+context:
+  scaffold_script: scaffold.sh

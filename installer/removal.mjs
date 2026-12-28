@@ -75,7 +75,7 @@ export function afterRemoval(names, project) {
   return `
 Removed: ${names.join(", ")}.
 
-Left for you, because this never edits your own files:
+Left for you, because this never edits your instructions or tool settings:
 
 - The lines about these skills in your global instructions, such as
   ~/.claude/CLAUDE.md, ~/.codex/AGENTS.md or ~/.config/opencode/AGENTS.md.

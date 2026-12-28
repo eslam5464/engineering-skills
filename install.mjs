@@ -24,9 +24,12 @@ class StoppedError extends Error {}
 
 /** Runs npx. Windows needs a shell for npx.cmd, so arguments must be constants or checked names. */
 function spawnNpx(args, options) {
+  // The npx that started this passes its own package on to every npx below it, which
+  // would then look for the skills tool in our package.
+  const { npm_config_package, npm_config_call, ...env } = process.env;
   return process.platform === "win32"
-    ? spawnSync(["npx", ...args].join(" "), { ...options, shell: true })
-    : spawnSync("npx", args, options);
+    ? spawnSync(["npx", ...args].join(" "), { ...options, env, shell: true })
+    : spawnSync("npx", args, { ...options, env });
 }
 
 function runNpx(args) {
