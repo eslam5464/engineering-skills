@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 
-import { inspectClaude, linkClaude, moveOwnSkills, removeDeadLinks } from "../skills/setup-project/scripts/link.mjs";
+import { describeLink, inspectClaude, linkClaude, moveOwnSkills, removeDeadLinks } from "../skills/setup-project/scripts/link.mjs";
 
 /** Makes a project from paths and texts, with a skill "tdd" in .agents/skills. */
 function project(t, files = {}) {
@@ -143,4 +143,25 @@ test("a copy with an extra link inside is not the same", (t) => {
   symlinkSync("elsewhere", box.at(".claude/skills/tdd/refs"));
   assert.deepEqual(linkClaude(box.root).own, ["tdd"]);
   assert.ok(isLink(box.at(".claude/skills/tdd/refs")));
+});
+
+test("folders without files do not count as the user's skills", (t) => {
+  const box = project(t, { ".claude/skills/tdd/agents/.DS_Store": "" });
+  mkdirSync(box.at(".claude/skills/gone/scripts"), { recursive: true });
+  assert.equal(linkClaude(box.root).kind, "folder");
+  assert.equal(seen(box), "shared");
+});
+
+test("the message names what got no link, and why", (t) => {
+  const box = project(t, {
+    ".claude/skills/tdd/SKILL.md": "changed",
+    ".claude/skills/mine/SKILL.md": "mine",
+    ".agents/skills/eli5/SKILL.md": "e",
+  });
+  const text = describeLink(linkClaude(box.root));
+  assert.doesNotMatch(text, /every skill/);
+  assert.match(text, /only in \.claude\/skills: mine\./);
+  assert.match(text, /Not linked: tdd\./);
+  rmSync(box.at(".claude/skills/tdd"), { recursive: true });
+  assert.match(describeLink(linkClaude(box.root)), /Linked every skill/);
 });

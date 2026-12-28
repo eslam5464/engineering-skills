@@ -1,0 +1,3 @@
+# Windows would otherwise install the skills with its own line endings. The commit hook
+# then stops working on other systems, and Git shows every line as changed.
+* text=auto eol=lf

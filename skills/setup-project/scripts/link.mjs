@@ -73,6 +73,13 @@ export function isSameContent(a, b) {
   return JSON.stringify(contents(a)) === JSON.stringify(contents(b));
 }
 
+/** Tells whether a folder holds no files, only folders or files that the system adds. */
+export function isEmptyFolder(folder) {
+  return readdirSync(folder, { recursive: true, withFileTypes: true }).every(
+    (entry) => entry.isDirectory() || SYSTEM_FILES.includes(entry.name),
+  );
+}
+
 /** Tells whether removing an entry of .claude/skills loses nothing. */
 function isCovered(root, name, outdated) {
   if (SYSTEM_FILES.includes(name)) return true;
@@ -80,6 +87,8 @@ function isCovered(root, name, outdated) {
   const [real, shared] = [realFolder(path), realFolder(join(skillsIn(root), name))];
   // A link whose target is gone leads nowhere for anyone.
   if (real === null) return stats(path).isSymbolicLink();
+  // Git and other tools can leave the folders of a skill behind without its files.
+  if (real !== shared && stats(path).isDirectory() && isEmptyFolder(real)) return true;
   if (shared === null) return false;
   // When .agents/skills only leads here, this is the one real copy and must stay.
   if (real === shared) return !stats(path).isDirectory();
@@ -155,9 +164,10 @@ export function moveOwnSkills(root, names) {
  * @param {string} root The project, or the home folder.
  * @param {{ keepFolder?: boolean, outdated?: string[] }} options `keepFolder` always links
  *   one by one, for a folder that other tools fill too. `outdated` is as in `inspectClaude`.
- * @returns {{ kind: "linked" | "folder" | "each" | "blocked" | "nothing", own: string[] }}
- *   `own` names what is not in .agents/skills. "blocked" means that .claude/skills is a
- *   link or file of the user's.
+ * @returns {{ kind: "linked" | "folder" | "each" | "blocked" | "nothing", own: string[], skipped?: string[] }}
+ *   `own` names what is not in .agents/skills. `skipped` names the ones of those that also
+ *   have a different version in .agents/skills, which got no link. "blocked" means that
+ *   .claude/skills is a link or file of the user's.
  */
 export function linkClaude(root, { keepFolder = false, outdated = [] } = {}) {
   if (!isFolder(skillsIn(root))) return { kind: "nothing", own: [] };
@@ -185,7 +195,7 @@ export function linkClaude(root, { keepFolder = false, outdated = [] } = {}) {
   for (const name of readdirSync(skillsIn(root))) {
     if (isFolder(join(skillsIn(root), name)) && !own.includes(name)) makeLink(join(skillsIn(root), name), join(path, name));
   }
-  return { kind: "each", own };
+  return { kind: "each", own, skipped: own.filter((name) => isFolder(join(skillsIn(root), name))) };
 }
 
 /** Removes links to skills that are gone, and the folder link when none are left. */
@@ -204,16 +214,23 @@ export function removeDeadLinks(root) {
 }
 
 /** Says in one or two sentences what `linkClaude` did. */
-export function describeLink({ kind, own }) {
+export function describeLink({ kind, own, skipped = [] }) {
   const texts = {
     linked: "Claude Code already uses the skills in .agents/skills.",
     folder: "Linked .claude/skills to .agents/skills for Claude Code.",
-    each: "Linked every skill in .agents/skills into .claude/skills for Claude Code.",
+    each: skipped.length > 0
+      ? "Linked the other skills in .agents/skills into .claude/skills for Claude Code."
+      : "Linked every skill in .agents/skills into .claude/skills for Claude Code.",
     blocked: "Nothing was linked, because .claude/skills is a link or a file of your own.",
     nothing: "Nothing to link, because there is no .agents/skills here.",
   };
-  const kept = own.length > 0 ? `\nThese stay in .claude/skills itself: ${own.join(", ")}.` : "";
-  return texts[kind] + kept;
+  const only = own.filter((name) => !skipped.includes(name));
+  const kept = only.length > 0 ? `\nThese are only in .claude/skills: ${only.join(", ")}.` : "";
+  const notLinked =
+    skipped.length > 0
+      ? `\nNot linked: ${skipped.join(", ")}. The version in .claude/skills is different, so it stays.\nTo use the shared one, delete that folder in .claude/skills and link again.`
+      : "";
+  return texts[kind] + kept + notLinked;
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
