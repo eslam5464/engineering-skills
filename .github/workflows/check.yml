@@ -20,7 +20,7 @@ jobs:
       - name: Docstrings describe every argument and result
         run: >-
           pipx run pydoclint==0.12.1 --quiet --style=google
-          --arg-type-hints-in-docstring=False --check-return-types=False
+          --arg-type-hints-in-docstring=False --check-return-types=False --check-yield-types=False
           --skip-checking-short-docstrings=False --allow-init-docstring=True
           scripts
       - run: node install.mjs --dry-run

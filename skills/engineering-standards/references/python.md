@@ -102,22 +102,8 @@ because the signature has it. Say what the type cannot: the unit, the range, wha
 `None` means. Test functions need no docstring, because their names explain them.
 Update the docstring in the same change as the function.
 
-```python
-def add_sale(store: Store, *lines: SaleLine, **labels: str) -> int:
-    """Saves one sale with all its lines.
-
-    Args:
-        store: Where the sale is saved.
-        *lines: What was sold, at least one.
-        **labels: Extra text for the receipt, by label name.
-
-    Returns:
-        The total in piasters.
-
-    Raises:
-        EmptySaleError: No lines were given.
-    """
-```
+Read [docstrings.md](docstrings.md) before writing one. It shows every section in use,
+including `Yields:`, `Attributes:` and `Example:`.
 
 **Comments.** Put a short one above a business rule, a tricky step or a surprising
 line, saying why it is there. Do not repeat what the code says.
@@ -159,6 +145,7 @@ ban-relative-imports = "all"
 style = "google"
 arg-type-hints-in-docstring = false
 check-return-types = false
+check-yield-types = false
 skip-checking-short-docstrings = false
 allow-init-docstring = true
 ```
