@@ -5,7 +5,7 @@ They work in Claude Code, OpenCode and other tools that read `SKILL.md` files.
 
 | Skill | Job | Status |
 |---|---|---|
-| `engineering-standards` | Rules for choosing a design, with Python and React files | Ready to try |
+| `engineering-standards` | Rules for choosing a design, with Python, React and Git files | Ready to try |
 | `review-task` | Correctness review, then structure review, then a report | Ready to try |
 | `plan-task` | Reads the project, interviews you in short rounds, writes a plan for approval | Ready to try |
 | `implement-task` | Build one slice at a time, tests first | Planned |
@@ -21,8 +21,9 @@ npx github:eslam5464/engineering-skills
 ```
 
 This installs the skills above, and the ones they rely on, for Claude Code and
-OpenCode in all your projects. Then it prints a few lines to add to your global
-instructions. It does not edit that file for you.
+OpenCode in all your projects. Then it prints three short steps: lines for your
+global instructions, settings that turn off AI credit, and a Git hook that removes
+any that is left. It does not change your settings for you.
 
 Run it again to update everything. Add `--copy` if your system cannot create
 symbolic links, or `--dry-run` to see the commands first.
@@ -69,4 +70,5 @@ one row to the table in `SKILL.md`, and add a test case.
 
 ```bash
 python3 scripts/check.py
+python3 tests/commit_msg_test.py
 ```

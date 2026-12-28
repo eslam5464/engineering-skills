@@ -1,6 +1,6 @@
 ---
 name: engineering-standards
-description: Decision rules for software design and code quality in any language, with stack files for Python and React with TypeScript. Covers when SOLID, OOP, layered, clean or hexagonal architecture, and system design techniques fit a project, and when they do not. Use when planning, writing, reviewing or restructuring code, choosing an architecture or stack, or answering "where should this code go", "is this over-engineered" or "what is the best practice here". Other workflow skills load it by name. Not needed for typo fixes, copy changes or explaining what existing code does.
+description: Decision rules for software design and code quality in any language, with stack files for Python and React with TypeScript. Covers when SOLID, OOP, layered, clean or hexagonal architecture, and system design techniques fit a project, and when they do not. Also covers branch names, worktrees, commit messages without AI credit, and comments. Use when planning, writing, reviewing or restructuring code, choosing an architecture or stack, creating a branch or commit, or answering "where should this code go", "is this over-engineered" or "what is the best practice here". Other workflow skills load it by name. Not needed for typo fixes, copy changes or explaining what existing code does.
 ---
 
 # Engineering standards
@@ -33,6 +33,7 @@ Find the stack from the files in the area you are changing.
 | `pyproject.toml`, `*.py` | [references/python.md](references/python.md) |
 | `package.json` with `react`, `*.tsx` | [references/react.md](references/react.md) |
 | New project, new module, or a question about layers | [references/architecture.md](references/architecture.md) |
+| Creating a branch or worktree, committing, or opening a pull request | [references/git.md](references/git.md) |
 | The change crosses a process, a network or a data store | [references/system-design.md](references/system-design.md) |
 
 For a stack with no file here, use this page, follow the official style guide and

@@ -1,0 +1,22 @@
+#!/bin/sh
+# Removes AI tool credit from a commit message. Human co-authors are kept.
+#
+# Usage: commit-msg FILE. Git runs it as the commit-msg hook.
+set -eu
+
+emails='@anthropic\.com|@openai\.com|copilot@github\.com|copilot@users\.noreply\.github\.com|@cursor\.com'
+names='claude( code)?( (opus|sonnet|haiku|fable|mythos)[^<]*)?|(github )?copilot|(openai )?codex( [^<]*)?|cursor( agent)?|gemini( cli)?|opencode'
+tools='claude|copilot|codex|cursor|gemini|opencode|chatgpt'
+
+pattern="^[[:space:]]*co-authored-by:.*<[^>]*($emails)>"
+pattern="$pattern|^[[:space:]]*co-authored-by:[[:space:]]*($names)[[:space:]]*(<[^>]*>)?[[:space:]]*$"
+pattern="$pattern|^[^[:alnum:]]*(generated|created|made) (with|by) [^[:alnum:]]*($tools)([^[:alnum:]].*)?$"
+pattern="$pattern|^[[:space:]]*claude-session:"
+
+cleaned="$1.cleaned"
+# grep exits 1 when every line was removed, which leaves an empty message.
+LC_ALL=C grep -Eiv "$pattern" "$1" > "$cleaned" || [ "$?" -eq 1 ]
+# Drop the blank lines that the removed trailers leave at the end.
+awk '/[^[:space:]]/ { for (; blank > 0; blank--) print ""; print; next } { blank++ }' \
+  "$cleaned" > "$1"
+rm -f "$cleaned"
