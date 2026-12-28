@@ -61,7 +61,7 @@ Update only what this task made untrue:
 - The plan: set `Status: done`, and correct anything that was built differently
 
 Check that no debug code, temporary files, secrets, AI credit or agent folders
-(`.agents`, `.claude`, `.codex`) are in the branch, unless the user agreed to share
+(`.agents`, `.claude`, `.codex`, `skills-lock.json`) are in the branch, unless the user agreed to share
 those folders. Commit by the Git rules in `engineering-standards`.
 
 ## 5. Prepare the pull request

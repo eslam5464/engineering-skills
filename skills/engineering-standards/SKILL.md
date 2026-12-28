@@ -35,6 +35,8 @@ Find the stack from the files in the area you are changing.
 | New project, new module, or a question about layers | [references/architecture.md](references/architecture.md) |
 | Creating a branch or worktree, committing, opening a pull request, or choosing a version | [references/git.md](references/git.md) |
 | The change crosses a process, a network or a data store | [references/system-design.md](references/system-design.md) |
+| The change affects what the user sees on a screen | [references/screens.md](references/screens.md) |
+| A skill that you were told to load is not installed | [references/missing-skills.md](references/missing-skills.md) |
 
 For a stack with no file here, use this page, follow the official style guide and
 documentation of that stack, and tell the user that no stack file exists yet.

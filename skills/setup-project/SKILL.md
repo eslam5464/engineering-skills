@@ -19,8 +19,9 @@ and do not change existing code.
 If the folder is unclear, such as an abandoned start, ask whether to continue it or
 begin again.
 
-**Questions, on both paths.** Load the `grilling` skill by name for the method. If it
-is missing, use the rules here. Where they differ, these win: at most three questions
+**Questions, on both paths.** Load the `grilling` skill by name for the method. If a
+skill named on this page is missing, ask as described in `references/missing-skills.md`
+of `engineering-standards`. Where they differ from this page, these win: at most three questions
 per round, all about one topic, each with a recommended answer and a short reason.
 Then stop and wait. Say how many topics are left. Never ask what the files already
 answer. When the user cannot answer now, stop there and do not fill the gap.
@@ -41,8 +42,8 @@ approval of the next.
   `GLOSSARY.md`. Number the requirements, and word them so that they can be tested.
   Keep the first version small enough to be used by a real person soon.
 - **Screens.** Skip this stage for a project with no screens, and say so. Describe the
-  screens in words, or as simple sketches. Load `frontend-design` by name, if it is
-  installed, for the look.
+  screens in words. For the look, follow `references/screens.md` in
+  `engineering-standards`, with one mockup of the most used screen.
 - **Architecture.** Load `engineering-standards` by name and read its architecture and
   system design files. Compare two real options for each choice that is hard to
   reverse. Check current versions in the official documentation. Record such a choice
