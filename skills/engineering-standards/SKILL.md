@@ -40,6 +40,7 @@ Find the stack from the files in the area you are changing.
 | Creating a branch or worktree, committing, opening a pull request, or choosing a version | [references/git.md](references/git.md) |
 | The change crosses a process, a network or a data store | [references/system-design.md](references/system-design.md) |
 | The change affects what the user sees on a screen | [references/screens.md](references/screens.md) |
+| You need an answer or an approval from the user | [references/questions.md](references/questions.md) |
 | A skill that you were told to load is not installed | [references/missing-skills.md](references/missing-skills.md) |
 
 For a stack with no file here, use this page, follow the official style guide and

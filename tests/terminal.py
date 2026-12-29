@@ -1,11 +1,13 @@
-"""Runs a command in a real terminal and types one answer per question.
+"""Runs a command in a real terminal and answers each question with keys.
 
-Usage: terminal.py ANSWERS COMMAND... with the answers split by "|". It exits
-with the command's code.
+Usage: terminal.py ANSWERS COMMAND... with the answers split by "|". Each letter
+of an answer is a key from KEYS, and Enter follows the last one. It exits with
+the command's code.
 """
 
 from os import execvp, kill, read, waitpid, waitstatus_to_exitcode, write
 from pty import fork
+from re import sub
 from select import select
 from signal import SIGKILL
 from sys import argv, stdout
@@ -13,6 +15,9 @@ from sys import exit as exit_with
 from time import monotonic
 
 LIMIT_SECONDS = 20
+KEYS = {"d": "\x1b[B", "u": "\x1b[A", "s": " ", "a": "a", "c": "\x03"}
+# The last words on the screen while a question waits.
+HINTS = ("Enter: choose", "Enter: continue")
 
 
 def main() -> int:
@@ -26,11 +31,11 @@ def main() -> int:
     give_up_at = monotonic() + LIMIT_SECONDS
     while monotonic() < give_up_at:
         if not select([terminal], [], [], 0.2)[0]:
-            # Every question ends like this, and then the command waits.
-            if answers and unanswered.rstrip("\x1b[0123456789;JGK").endswith(
-                ": "
-            ):
-                write(terminal, answers.pop(0).encode() + b"\r")
+            # The command is quiet, so it either works or waits for an answer.
+            shown = sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", unanswered)
+            if answers and shown.endswith(HINTS):
+                keys = "".join(KEYS[letter] for letter in answers.pop(0))
+                write(terminal, f"{keys}\r".encode())
                 unanswered = ""
             continue
         try:

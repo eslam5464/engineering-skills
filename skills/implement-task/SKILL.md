@@ -61,7 +61,8 @@ the approved look, and look at a screenshot before you commit.
 ## 4. Know when to stop
 
 Ask three questions at most. If there are more, ask the ones that block the work and
-list the rest under **Left**. Stop and ask, with your recommendation, when:
+list the rest under **Left**. Stop and ask, with your recommendation and in the question
+picker of your tool (`references/questions.md` of `engineering-standards`), when:
 
 - you reach something listed under **Stops** in the plan
 - a step would delete or rewrite stored data, break a public API, change sign-in or

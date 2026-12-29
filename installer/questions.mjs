@@ -1,88 +1,85 @@
-// The questions. `ask` shows a text and gives the typed answer, so that the tests
-// can answer without a terminal.
-import { OTHER_SKILLS, SKILL_PATHS, TOOLS, parseNumbers, withNeededSkills } from "./choices.mjs";
-
-async function askUntilValid(ask, text, parse) {
-  for (;;) {
-    const result = parse(await ask(text));
-    if (result !== null) return result;
-    text = "That is not one of the answers. Try again: ";
-  }
-}
-
-function parseYes(answer) {
-  const text = answer.trim().toLowerCase();
-  if (["", "y", "yes"].includes(text)) return true;
-  return ["n", "no"].includes(text) ? false : null;
-}
-
-const numbered = (items) => items.map((item, index) => `  ${index + 1}. ${item}`).join("\n");
-
-/** Asks a question that Enter answers with yes. */
-export function askYes(ask, text) {
-  return askUntilValid(ask, `\n${text} Enter for yes, n for no: `, parseYes);
-}
-
-/** Asks for a typed yes, for something that cannot be undone. */
-export async function askTypedYes(ask, text) {
-  const answer = await ask(`\n${text}\nType yes to continue, or Enter to stop: `);
-  return ["y", "yes"].includes(answer.trim().toLowerCase());
-}
+// The questions. `ask` shows one and gives the positions that were picked, so that the
+// tests can answer without a terminal.
+import { OTHER_SKILLS, SKILL_PATHS, TOOLS, withNeededSkills } from "./choices.mjs";
 
 /** Asks to pick one option. The first one is recommended. Gives its position from 0. */
-export function askOne(ask, question, options) {
-  return askUntilValid(ask, `\n${question}\n${numbered(options)}\nA number, or Enter for 1: `, (answer) => {
-    const picked = parseNumbers(answer.trim() === "" ? "1" : answer, options.length);
-    return picked?.length === 1 ? picked[0] : null;
-  });
+export async function askOne(ask, text, names) {
+  const [position] = await ask({ text, options: names.map((name) => ({ name })) });
+  return position;
+}
+
+/** Asks a question that Enter answers with yes. */
+export async function askYes(ask, text) {
+  return (await askOne(ask, text, ["Yes", "No"])) === 0;
+}
+
+/** Asks before something that cannot be undone. Enter alone means no. */
+export async function askBeforeLoss(ask, text) {
+  return (await askOne(ask, `${text}\nContinue?`, ["No, stop here", "Yes, continue"])) === 1;
 }
 
 /** Asks whether the skills belong to this project or to the computer. */
 export async function askIsProject(ask, root) {
-  const picked = await askOne(ask, "Where should the skills live?", [
-    `Only in this project (recommended): ${root}
-     + Your other computers and everyone who clones it get the same versions.
-     + Every project can have its own versions and changes.
-     - You update each project on its own, and the skills are files in the repo.`,
-    `On this computer, for all projects
-     + One update for all projects, and no skill files in your repos.
-     - Versions can differ between computers, and other people do not get them.
-     - A change to a skill affects every project.`,
-  ]);
-  return picked === 0;
+  const text = `Where should the skills live?
+
+  Only in this project: ${root}
+    + Your other computers and everyone who clones it get the same versions.
+    + Every project can have its own versions and changes.
+    - You update each project on its own, and the skills are files in the repo.
+
+  On this computer, for all projects
+    + One update for all projects, and no skill files in your repos.
+    - Versions can differ between computers, and other people do not get them.
+    - A change to a skill affects every project.
+`;
+  return (await askOne(ask, text, ["Only in this project (recommended)", "On this computer, for all projects"])) === 0;
+}
+
+function describeSkill({ name, use, repo }) {
+  const users = OTHER_SKILLS.filter(({ needs = [] }) => needs.includes(name)).map((skill) => skill.name);
+  const needed = users.length > 0 ? `, needed by ${users.join(", ")}` : "";
+  return { name, note: `${use}${needed} (${repo})` };
 }
 
 /**
  * Asks for the tools, the skills by other people, and what goes into Git.
  *
- * @param {(text: string) => Promise<string>} ask
+ * @param {import("./picker.mjs").Ask} ask
  * @param {{ isProject: boolean, isRepo: boolean, areSettingsDecided: boolean }} situation
  *   `areSettingsDecided` when Git already tracks or ignores the tool settings.
  * @returns The choices, in the form of `recommendedChoices`. `shareSettings` is null when
  *   it was not asked.
  */
 export async function askChoices(ask, { isProject, isRepo, areSettingsDecided }) {
-  const tools = await askUntilValid(
-    ask,
-    `\nWhich tools do you use?\n${numbered(TOOLS.map((tool) => tool.name))}\nNumbers such as 1,3, or Enter for all: `,
-    (answer) => parseNumbers(answer, TOOLS.length),
-  );
-  const others = await askUntilValid(
-    ask,
-    `\nOur own skills are always included. Which skills by other people do you want?\n${numbered(OTHER_SKILLS.map((skill) => `${skill.name}: ${skill.use} (${skill.repo})`))}\nNumbers such as 1,2, 0 for none, or Enter for all: `,
-    (answer) => parseNumbers(answer, OTHER_SKILLS.length, { allowNone: true }),
-  );
+  const tools = await ask({
+    text: "Which tools do you use?",
+    options: TOOLS.map(({ name }) => ({ name })),
+    isMultiple: true,
+    isTicked: true,
+    isRequired: true,
+  });
+  const others = await ask({
+    text: "Our own skills are always included. Which skills by other people do you want?",
+    options: OTHER_SKILLS.map(describeSkill),
+    isMultiple: true,
+    isTicked: true,
+  });
+
+  const wanted = others.map((index) => OTHER_SKILLS[index].name);
+  const all = withNeededSkills(wanted);
+  const added = all.filter((name) => !wanted.includes(name));
+  if (added.length > 0) console.log(`Added ${added.join(", ")}, because another skill that you picked needs it.`);
 
   let [shareSkills, shareSettings] = [true, null];
   if (isProject && isRepo) {
     const picked = await askOne(ask, `Should the skills (${SKILL_PATHS.join(", ")}) go into Git?`, [
-      "Yes (recommended). git pull brings the same skills to every computer",
-      "No. You run this command again on each computer",
+      "Yes (recommended), so git pull brings them to every computer",
+      "No, I run this command on each computer",
     ]);
     shareSkills = picked === 0;
     if (!areSettingsDecided) {
       const settings = await askOne(ask, "Should your tool settings (.claude, .codex) go into Git?", [
-        "No (recommended). They are yours, and other people have their own",
+        "No (recommended), other people have their own",
         "Yes",
       ]);
       shareSettings = settings === 1;
@@ -91,7 +88,7 @@ export async function askChoices(ask, { isProject, isRepo, areSettingsDecided })
   return {
     agents: tools.map((index) => TOOLS[index].agent),
     isProject,
-    others: withNeededSkills(others.map((index) => OTHER_SKILLS[index].name)),
+    others: all,
     shareSkills,
     shareSettings,
   };
@@ -100,22 +97,24 @@ export async function askChoices(ask, { isProject, isRepo, areSettingsDecided })
 /**
  * Asks which skills the new versions may replace. Gives the ones to keep.
  *
- * @param {(text: string) => Promise<string>} ask
+ * @param {import("./picker.mjs").Ask} ask
  * @param {{ edited: string[], unknown: string[] }} found What `checkEdited` gave.
  */
 export async function askKeepEdited(ask, { edited, unknown }) {
   const keep = [];
   if (edited.length > 0) {
-    const picked = await askOne(ask, `You changed these skills in this project: ${edited.join(", ")}.`, [
+    const picked = await askOne(ask, `You changed these skills in this project: ${edited.join(", ")}.
+Replacing them loses your changes, unless Git has them.`, [
       "Keep mine, and update the others (recommended)",
-      "Replace them with the new version. Your changes are lost, unless Git has them",
+      "Replace them with the new version",
     ]);
     if (picked === 0) keep.push(...edited);
   }
   if (unknown.length > 0) {
-    const picked = await askOne(ask, `Could not tell whether you changed these skills: ${unknown.join(", ")}.`, [
+    const picked = await askOne(ask, `Could not tell whether you changed these skills: ${unknown.join(", ")}.
+If you did, replacing them loses your changes, unless Git has them.`, [
       "Leave them as they are (recommended)",
-      "Replace them with the new version. If you changed one, that is lost, unless Git has it",
+      "Replace them with the new version",
     ]);
     if (picked === 0) keep.push(...unknown);
   }

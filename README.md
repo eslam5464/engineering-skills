@@ -49,8 +49,8 @@ for it in any of them.
 
 ## 🤝 Five promises
 
-1. **Three questions at most, then it waits.** Each comes with a recommended answer,
-   so "yes" is enough.
+1. **Three questions at most, then it waits.** Each comes with a recommended answer
+   to pick from a list.
 2. **No silent guesses.** Every decision in a plan was found in your project,
    answered by you, or listed as a default.
 3. **It stops before danger.** Deleting data, breaking an API, changing sign-in or
@@ -117,14 +117,17 @@ Run these in the project, after `npx github:eslam5464/engineering-skills`:
 |---|---|
 | `--update` | Updates every skill for every tool. Asks before it replaces a skill or a rule that you changed. For skills on the whole computer it cannot see changes, so it warns you first |
 | `--link` | Connects Claude Code to the skills after cloning. Without network: `node .agents/skills/setup-project/scripts/link.mjs` |
-| `--remove` | Removes skills that came from this command, never your own, after you type yes |
+| `--remove` | Removes skills that came from this command, never your own. Asks again before it removes them |
 | `--project`, `--global` | Skips the question about the place |
 | `--yes` | For scripts. Accepts every recommended answer |
 | `--dry-run` | Shows what would happen. Not for `--link` |
 
 **Your own text is safe.** The shared rules sit in one marked section of `AGENTS.md`, and
 everything outside it stays as it is. A skill of yours with the same name is replaced only
-after you type yes.
+after you choose yes.
+
+**In Codex,** questions appear as a numbered list in the chat, unless its question picker is
+on. "Set up this project" offers to turn it on. Codex still calls that feature unfinished.
 
 ## 🧰 What comes with it
 

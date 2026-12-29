@@ -64,26 +64,6 @@ export function recommendedChoices({ isProject = true } = {}) {
   };
 }
 
-/**
- * Reads an answer such as "1,3" for a numbered list.
- *
- * @param {string} answer What the user typed. Empty means every item.
- * @param {number} count How many items the list has.
- * @param {{ allowNone?: boolean }} options Whether "0" may choose nothing.
- * @returns {number[] | null} Positions from 0 in list order, or null when the
- *   answer makes no sense and must be asked again.
- */
-export function parseNumbers(answer, count, { allowNone = false } = {}) {
-  const text = answer.trim();
-  if (text === "") return Array.from({ length: count }, (_, index) => index);
-  if (text === "0") return allowNone ? [] : null;
-
-  const numbers = text.split(/[\s,]+/).filter(Boolean).map(Number);
-  const isValid = numbers.every((number) => Number.isInteger(number) && number >= 1 && number <= count);
-  if (!isValid || numbers.length === 0) return null;
-  return [...new Set(numbers)].sort((a, b) => a - b).map((number) => number - 1);
-}
-
 /** Adds the skills that a chosen skill cannot work without. */
 export function withNeededSkills(names) {
   const wanted = new Set(names);

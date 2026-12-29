@@ -48,8 +48,8 @@ missing, ask as described in `references/missing-skills.md` of `engineering-stan
 - Start with the decisions that other decisions depend on.
 - Give each question a recommended answer and a short reason, so that "yes" is a
   full reply. Add the real alternatives when there are any.
-- Use your tool for asking questions if you have one. Otherwise write them
-  numbered in the chat.
+- Ask in the question picker of your tool, as described in `references/questions.md`
+  of `engineering-standards`. Without a picker, write them numbered in the chat.
 - Use plain words and full sentences, even when chat style is compressed.
 - Let each answer change the next round. Drop questions it has settled.
 - Say how many topics are left, so the user can see the end.
@@ -166,7 +166,7 @@ so when you ask for approval, so that the user can have the plan reviewed.
 
 Always show the plan first, even when it is clear. In the chat give the goal, the
 steps in one line each, the stops, the defaults, and the path to the file. Then
-ask for approval and stop.
+ask for approval in the question picker, and stop.
 
 After approval, set `Status: approved` with the date. Build it with
 `implement-task` if that skill is installed. If work later shows that the plan is

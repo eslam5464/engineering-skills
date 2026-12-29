@@ -14,7 +14,9 @@ and nothing more.
 - The plan's steps are finished, or the missing ones are known.
 - `review-task` has run on the current code, and no "Must fix" is open. If it has not
   run, run it first. If code changed after the review, review that change.
-- Questions that only the user can answer go to the top of the report, three at most.
+- Questions that only the user can answer go to the top of the report, three at most. After
+  the report, ask them in the question picker of your tool, as described in
+  `references/questions.md` of `engineering-standards`.
   List any others under **Known gaps**. Do not answer them yourself.
 
 ## 2. Run every check again

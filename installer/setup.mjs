@@ -30,7 +30,7 @@ import {
   askIsProject,
   askKeepEdited,
   askOne,
-  askTypedYes,
+  askBeforeLoss,
   askYes,
   difference,
   replaceWarning,
@@ -88,7 +88,7 @@ async function decidePlace(ask, options) {
 /**
  * Decides about the shared rules in AGENTS.md, and about CLAUDE.md.
  *
- * @param {((text: string) => Promise<string>) | null} ask Null accepts what is recommended.
+ * @param {(import("./picker.mjs").Ask) | null} ask Null accepts what is recommended.
  * @returns {Promise<{ body: string, rules: string, usesClaude: boolean, addImport: boolean } | null>}
  *   What `writeRules` needs, or null when nothing changes.
  */
@@ -109,8 +109,8 @@ async function decideRules(ask, { root, skills, usesClaude }) {
   } else if (areNew(section, rules)) {
     console.log(`\nThe shared rules have changed. Yours are marked with -, the new ones with +:\n\n${difference(section.body, rules)}`);
     if (section.isEdited) {
-      const options = ["Keep mine (recommended)", "Take the new ones. Your changes in this section are lost"];
-      const question = "You edited this section of AGENTS.md. Which one should stay?";
+      const options = ["Keep mine (recommended)", "Take the new ones"];
+      const question = "You edited this section of AGENTS.md. Taking the new rules loses your changes in it.";
       if (ask !== null && (await askOne(ask, question, options)) === 1) body = rules;
     } else if (ask === null || (await askYes(ask, "Take the new ones?"))) body = rules;
   }
@@ -131,7 +131,7 @@ rules. Add the line @AGENTS.md at its top? Your text stays.`,
 /**
  * Decides what happens to .claude/skills.
  *
- * @param {((text: string) => Promise<string>) | null} ask Null accepts what is recommended.
+ * @param {(import("./picker.mjs").Ask) | null} ask Null accepts what is recommended.
  * @param {{ root: string, isProject: boolean, names: string[], ours: object[], keep: string[],
  *   usesClaude: boolean }} situation `keep` names skills that must not be replaced.
  * @returns {Promise<{ usesClaude: boolean, outdated: string[], move: string[], stays: string[],
@@ -263,7 +263,7 @@ async function completePlan(ask, options, { root, isProject, names, ours, usesCl
       console.error(`${text}\nNothing was installed. Without --yes you can decide yourself.`);
       return null;
     }
-    if (!(await askTypedYes(ask, text))) return null;
+    if (!(await askBeforeLoss(ask, text))) return null;
   }
 
   const link = await decideLink(ask, { root, isProject, names, ours: known, keep, usesClaude });
@@ -275,7 +275,7 @@ async function completePlan(ask, options, { root, isProject, names, ours, usesCl
 /**
  * Installs the skills.
  *
- * @param {((text: string) => Promise<string>) | null} ask Null for --yes.
+ * @param {(import("./picker.mjs").Ask) | null} ask Null for --yes.
  * @returns {Promise<number>} The exit code.
  */
 export async function install(ask, options) {
