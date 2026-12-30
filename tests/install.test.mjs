@@ -7,24 +7,24 @@ import {
   OWN_SKILLS,
   gitignoreChanges,
   installs,
-  parseNumbers,
   recommendedChoices,
   withIgnoredPaths,
 } from "../installer/choices.mjs";
 import { closingSteps } from "../installer/closing-steps.mjs";
 import { installedByUs } from "../installer/on-disk.mjs";
-import { askChoices, askIsProject, askTypedYes, askYes, difference } from "../installer/questions.mjs";
+import { askChoices, askIsProject, askBeforeLoss, askYes, difference } from "../installer/questions.mjs";
+import { picked, startState } from "../installer/picker.mjs";
 import { areNew, findSection, sharedRules, withSection } from "../skills/setup-project/scripts/rules.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
-/** Answers questions from a list, and keeps what was asked. */
+/** Answers questions with positions from a list, or like Enter alone for null. */
 function answering(...answers) {
   const asked = [];
-  const ask = async (text) => {
-    asked.push(text);
-    assert.ok(answers.length > 0, `No answer left for: ${text}`);
-    return answers.shift();
+  const ask = async (question) => {
+    asked.push(question);
+    assert.ok(answers.length > 0, `No answer left for: ${question.text}`);
+    return answers.shift() ?? picked(question, startState(question));
   };
   return { ask, asked };
 }
@@ -32,50 +32,38 @@ function answering(...answers) {
 const PROJECT = { isProject: true, isRepo: true, areSettingsDecided: false };
 
 test("Enter everywhere gives the recommended choices", async () => {
-  assert.deepEqual(await askChoices(answering("", "", "", "").ask, PROJECT), recommendedChoices());
+  assert.deepEqual(await askChoices(answering(null, null, null, null).ask, PROJECT), recommendedChoices());
 });
 
 test("the project is recommended, with pros and cons of both", async () => {
-  const { ask, asked } = answering("");
+  const { ask, asked } = answering(null);
   assert.equal(await askIsProject(ask, "/shop"), true);
-  assert.match(asked[0], /1\. Only in this project \(recommended\)[^]*\+ [^]*- [^]*2\. On this computer[^]*\+ [^]*- /);
-  assert.equal(await askIsProject(answering("2").ask, "/shop"), false);
+  assert.match(asked[0].text, /Only in this project[^]*\+ [^]*- [^]*On this computer[^]*\+ [^]*- /);
+  assert.equal(await askIsProject(answering([1]).ask, "/shop"), false);
 });
 
 test("Git is asked about only where it matters", async () => {
-  const no = await askChoices(answering("1", "0", "2", "2").ask, PROJECT);
+  const no = await askChoices(answering([0], [], [1], [1]).ask, PROJECT);
   assert.deepEqual(no, { agents: ["claude-code"], isProject: true, others: [], shareSkills: false, shareSettings: true });
-  const decided = answering("", "", "");
+  const decided = answering(null, null, null);
   assert.equal((await askChoices(decided.ask, { ...PROJECT, areSettingsDecided: true })).shareSettings, null);
-  const computer = answering("", "");
+  const computer = answering(null, null);
   await askChoices(computer.ask, { ...PROJECT, isProject: false });
   assert.equal(computer.asked.length, 2);
 });
 
-test("an answer that makes no sense is asked again", async () => {
-  const { ask, asked } = answering("9", "x", "1-3", "2", "1", "", "");
-  assert.deepEqual((await askChoices(ask, PROJECT)).agents, ["codex"]);
-  assert.equal(asked.length, 7);
+test("a skill brings the ones it cannot work without, and says so", async () => {
+  const position = OTHER_SKILLS.findIndex((skill) => skill.name === "grill-with-docs");
+  const { ask, asked } = answering(null, [position], null, null);
+  assert.deepEqual((await askChoices(ask, PROJECT)).others, ["grilling", "domain-modeling", "grill-with-docs"]);
+  assert.match(asked[1].options.find(({ name }) => name === "grilling").note, /needed by grill-with-docs/);
 });
 
-test("numbers can be split by commas or spaces, in any order", () => {
-  assert.deepEqual(parseNumbers(" 3, 1 1", 3), [0, 2]);
-  assert.equal(parseNumbers("0", 3), null);
-  assert.equal(parseNumbers(",", 3), null);
-  assert.equal(parseNumbers("1.5", 3), null);
-});
-
-test("a skill brings the ones it cannot work without", async () => {
-  const position = String(OTHER_SKILLS.findIndex((skill) => skill.name === "grill-with-docs") + 1);
-  const { others } = await askChoices(answering("", position, "", "").ask, PROJECT);
-  assert.deepEqual(others, ["grilling", "domain-modeling", "grill-with-docs"]);
-});
-
-test("only a clear answer decides", async () => {
-  assert.equal(await askYes(answering("").ask, "Go?"), true);
-  assert.equal(await askYes(answering("maybe", "n").ask, "Go?"), false);
-  assert.equal(await askTypedYes(answering("").ask, "Lose it?"), false);
-  assert.equal(await askTypedYes(answering("yes").ask, "Lose it?"), true);
+test("Enter alone means yes, but never for something that is lost", async () => {
+  assert.equal(await askYes(answering(null).ask, "Go?"), true);
+  assert.equal(await askYes(answering([1]).ask, "Go?"), false);
+  assert.equal(await askBeforeLoss(answering(null).ask, "Lose it?"), false);
+  assert.equal(await askBeforeLoss(answering([1]).ask, "Lose it?"), true);
 });
 
 test("installs write one real copy, and only a computer install is global", () => {

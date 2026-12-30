@@ -36,7 +36,7 @@ export function sharedRules({ skills, isProject }) {
   for chat only. Questions, plans, reports, code, docs, commits and warnings stay in
   normal English.`,
     `When you need decisions, ask at most 3 related questions per round, each with a
-  recommended answer. Never list every question at once.${has("grilling") ? " This also applies while\n  following the `grilling` skill." : ""}`,
+  recommended answer, in your tool's question picker if it has one. Never list every question at once.${has("grilling") ? " This also applies while\n  following the `grilling` skill." : ""}`,
     `Before creating a branch or worktree, or committing, follow \`references/git.md\` in the
   \`engineering-standards\` skill. Name branches like \`feat/held-carts\`. Never credit an
   AI tool in a commit, pull request or branch name.`,

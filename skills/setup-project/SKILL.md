@@ -27,8 +27,23 @@ begin again.
 skill named on this page is missing, ask as described in `references/missing-skills.md`
 of `engineering-standards`. Where they differ from this page, these win: at most three questions
 per round, all about one topic, each with a recommended answer and a short reason.
-Then stop and wait. Say how many topics are left. Never ask what the files already
+Ask in the question picker of your tool, as described in `references/questions.md` of
+`engineering-standards`. Then stop and wait. Say how many topics are left. Never ask what the files already
 answer. When the user cannot answer now, stop there and do not fill the gap.
+
+**In Codex, offer its picker first.** It is off outside Plan mode. When
+`codex features list` shows `default_mode_request_user_input` as `false`, ask in the chat
+before any other question:
+
+> Codex can show my questions as a list to choose from. That feature is off, and Codex calls
+> it unfinished, so it may not work with every model. Turn it on? It changes your Codex
+> settings for all projects on this computer. I recommend yes. You can undo it with
+> `codex features disable default_mode_request_user_input`.
+
+After a yes, run `codex features enable default_mode_request_user_input`. It counts from the
+next chat, so ask the user to start a new one in this folder and say "Set up this project"
+again, and stop. After a no, or when the command fails, continue with numbered questions and
+do not ask again.
 
 ## 2. New project
 

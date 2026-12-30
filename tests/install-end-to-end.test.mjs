@@ -114,8 +114,8 @@ function sandbox(t) {
   };
 }
 
-// The answers: place, tools, skills by others, skills in Git, settings in Git, rules, install.
-const NOTHING_BY_OTHERS = "||0||||";
+// The keys are in terminal.py. The answers: place, tools, skills by others, skills in Git, settings in Git, rules, install.
+const NOTHING_BY_OTHERS = "||a||||";
 
 test("Enter gives one home in the project", (t) => {
   const box = sandbox(t);
@@ -136,14 +136,14 @@ test("Enter gives one home in the project", (t) => {
 
 test("a no at the end changes nothing", (t) => {
   const box = sandbox(t);
-  assert.match(box.run("||0||||n").text, /Nothing was installed/);
+  assert.match(box.run("||a||||d").text, /Nothing was installed/);
   assert.equal(box.calls("add").length, 0);
   assert.equal(box.git("status", "--short"), "");
 });
 
 test("the outer npx's package is not passed on", (t) => {
   const box = sandbox(t);
-  box.run("||1||||");
+  box.run("||as||||");
   const calls = box.calls("add");
   assert.deepEqual(calls.map(({ args }) => args[3]), [OURS, "mattpocock/skills"]);
   assert.ok(calls.every(({ passedOn }) => passedOn === undefined));
@@ -161,7 +161,7 @@ test("a computer install leaves the project alone and keeps other skills", (t) =
   const box = sandbox(t);
   box.write("home/.claude/skills/mine/SKILL.md", "mine");
   // Place, tools, skills by others, install.
-  assert.equal(box.run("2||0|").code, 0);
+  assert.equal(box.run("d||a|").code, 0);
   assert.equal(box.git("status", "--short"), "");
   assert.ok(box.isLink("home/.claude/skills/plan-task"));
   assert.equal(box.read("home/.claude/skills/mine/SKILL.md"), "mine");
@@ -171,7 +171,7 @@ test("a computer install leaves the project alone and keeps other skills", (t) =
 
 test("without Claude Code there is no link and no CLAUDE.md", (t) => {
   const box = sandbox(t);
-  assert.equal(box.run("|2|0||||").code, 0);
+  assert.equal(box.run("|sdds|a||||").code, 0);
   assert.equal(existsSync(box.at("project/.claude")), false);
   assert.equal(existsSync(box.at("project/CLAUDE.md")), false);
   assert.ok(existsSync(box.at("project/AGENTS.md")));
@@ -201,34 +201,34 @@ test("rules in an existing AGENTS.md and CLAUDE.md stay", (t) => {
   box.write("project/AGENTS.md", "# Shop\n\nMoney is in piasters.\n");
   box.write("project/CLAUDE.md", "Never rename bookings.\n");
   // One more answer than usual: add the import line.
-  assert.equal(box.run("||0|||||").code, 0);
+  assert.equal(box.run("||a|||||").code, 0);
   assert.match(box.read("project/AGENTS.md"), /^# Shop\n\nMoney is in piasters\.\n\n<!-- engineering-skills:start/);
   assert.equal(box.read("project/CLAUDE.md"), "@AGENTS.md\n\nNever rename bookings.\n");
 });
 
 test("a no to the rules writes neither file", (t) => {
   const box = sandbox(t);
-  assert.equal(box.run("||0|||n|").code, 0);
+  assert.equal(box.run("||a|||d|").code, 0);
   assert.equal(existsSync(box.at("project/AGENTS.md")), false);
 });
 
-test("the user's own skill is replaced only after a typed yes", (t) => {
+test("the user's own skill is replaced only after a clear yes", (t) => {
   const box = sandbox(t);
   box.write("project/.agents/skills/tdd/SKILL.md", "mine");
   // Enter would accept every later question too, so only this one can stop it.
-  const stopped = box.run("||1|||||||").text;
+  const stopped = box.run("||as|||||||").text;
   assert.match(stopped, /did not come from this installer[^]*\.agents\/skills\/tdd[^]*Nothing was installed/);
   assert.equal(box.run(null, ["--yes"]).code, 1);
   assert.equal(box.calls("add").length, 0);
-  assert.equal(box.run("||1|||yes||").code, 0);
+  assert.equal(box.run("||as|||d||").code, 0);
   assert.equal(box.read("project/.agents/skills/tdd/SKILL.md"), "v1");
 });
 
 test("own skills in .claude/skills can move, or stay", (t) => {
-  for (const [answer, isMoved] of [["", true], ["n", false]]) {
+  for (const [answer, isMoved] of [["", true], ["d", false]]) {
     const box = sandbox(t);
     box.write("project/.claude/skills/mine/SKILL.md", "mine");
-    assert.equal(box.run(`||0|||${answer}||`).code, 0);
+    assert.equal(box.run(`||a|||${answer}||`).code, 0);
     assert.equal(box.read("project/.claude/skills/mine/SKILL.md"), "mine");
     assert.equal(existsSync(box.at("project/.agents/skills/mine")), isMoved);
     assert.equal(box.isLink("project/.claude/skills"), isMoved);
@@ -247,7 +247,7 @@ test("links that Git tracks are untracked after a yes, also as Windows text file
     box.git("add", ".");
     box.git("commit", "-qm", "old layout");
     // The settings are in Git already, so nothing is asked about them.
-    const { code, text } = box.run("||1|||||");
+    const { code, text } = box.run("||as|||||");
     assert.equal(code, 0, text);
     assert.ok(box.isLink("project/.claude/skills"));
     assert.equal(box.read("project/.claude/skills/tdd/SKILL.md"), "v1");
@@ -280,7 +280,7 @@ test("--update brings new versions and keeps edited skills", (t) => {
   assert.equal(code, 0, text);
   assert.equal(box.read("project/.agents/skills/plan-task/SKILL.md"), "mine");
   assert.equal(box.read("project/.agents/skills/review-task/SKILL.md"), "v2");
-  assert.equal(box.run("2|", ["--update"], { more }).code, 0);
+  assert.equal(box.run("d|", ["--update"], { more }).code, 0);
   assert.equal(box.read("project/.agents/skills/plan-task/SKILL.md"), "v2");
 });
 
@@ -297,7 +297,7 @@ test("--update never replaces a skill that it could not check", (t) => {
 test("--update for the computer warns that changes are lost", (t) => {
   const box = sandbox(t);
   box.run(null, ["--yes", "--global"]);
-  assert.match(box.run("n", ["--update"]).text, /Changes that you made inside them are lost[^]*Nothing was updated/);
+  assert.match(box.run("d", ["--update"]).text, /Changes that you made inside them are lost[^]*Nothing was updated/);
 });
 
 test("--update shows new rules, and never overwrites edited ones unasked", (t) => {
@@ -312,7 +312,7 @@ test("--update shows new rules, and never overwrites edited ones unasked", (t) =
   assert.doesNotMatch(box.run("|", ["--update"]).text, /shared rules have changed/);
 
   box.write("project/AGENTS.md", older);
-  box.run("2|", ["--update"]);
+  box.run("d|", ["--update"]);
   assert.match(box.read("project/AGENTS.md"), /at most 3/);
 });
 
@@ -334,14 +334,19 @@ test("--link connects a fresh clone without a terminal", (t) => {
   assert.equal(box.run(null, ["--link"], { cwd: "plain" }).code, 1);
 });
 
-test("only a typed yes removes, and the link goes with the last skill", (t) => {
+test("only a clear yes removes, and the link goes with the last skill", (t) => {
   const box = sandbox(t);
   box.run(null, ["--yes"]);
-  assert.match(box.run("|", ["--remove"]).text, /Nothing was removed/);
+  // Without names the skills tool could remove everything, so it must not even be asked.
+  const nothing = box.run("|d", ["--remove"]).text;
+  assert.match(nothing, /Nothing was removed/);
+  assert.doesNotMatch(nothing, /This removes/);
+  assert.equal(box.calls("remove").length, 0);
+  assert.match(box.run("a|", ["--remove"]).text, /This removes: [^]*Nothing was removed/);
   assert.ok(existsSync(box.at("project/.agents/skills/plan-task")));
-  assert.match(box.run("4|yes", ["--remove"]).text, /Removed: plan-task/);
+  assert.match(box.run("ddds|d", ["--remove"]).text, /Removed: plan-task/);
   assert.ok(box.isLink("project/.claude/skills"));
-  assert.equal(box.run("|yes", ["--remove"]).code, 0);
+  assert.equal(box.run("a|d", ["--remove"]).code, 0);
   assert.equal(box.isLink("project/.claude/skills"), false);
 });
 
@@ -360,11 +365,11 @@ test("the hook setting goes with its script, and only then", (t) => {
   box.run(null, ["--yes", "--global"]);
   box.git("config", "--global", "hook.no-ai-credit.event", "commit-msg");
   const settings = () => box.git("config", "--global", "--list");
-  const first = OWN_SKILLS.indexOf("engineering-standards") + 1;
+  const tickHook = `${"d".repeat(OWN_SKILLS.indexOf("engineering-standards"))}s`;
 
-  box.run("2|yes", ["--remove"]);
+  box.run("ds|d", ["--remove"]);
   assert.match(settings(), /hook\.no-ai-credit/);
-  const failed = box.run(`${first}|yes`, ["--remove"], { more: { FAKE_FAILS: "1" } });
+  const failed = box.run(`${tickHook}|d`, ["--remove"], { more: { FAKE_FAILS: "1" } });
   assert.equal(failed.code, 1);
   assert.match(failed.text, /Still installed: engineering-standards[^]*is already gone/);
   assert.doesNotMatch(settings(), /hook/);
@@ -408,7 +413,7 @@ test("a computer install warns before it replaces a skill that only Claude Code 
   const box = sandbox(t);
   box.write("home/.claude/skills/plan-task/SKILL.md", "my edit");
   box.write("home/skills-lock.json", JSON.stringify({ "plan-task": OURS }));
-  const { text } = box.run("2|||n");
+  const { text } = box.run("d|||d");
   assert.match(text, /Changes that you made inside them are lost/);
   assert.equal(box.read("home/.claude/skills/plan-task/SKILL.md"), "my edit");
 });
@@ -422,7 +427,7 @@ test("own skills that stay in .claude/skills stay in Git", (t) => {
   symlinkSync("../../.agents/skills/tdd", box.at("project/.claude/skills/tdd"));
   box.git("add", ".");
   box.git("commit", "-qm", "old layout");
-  const { code, text } = box.run("||1||n|||");
+  const { code, text } = box.run("||as||d|||");
   assert.equal(code, 0, text);
   // Nothing of the user's may be staged as deleted, not even until the next "git add".
   assert.match(box.git("ls-files", ".claude/skills"), /plan-task\/SKILL\.md/);
@@ -438,7 +443,7 @@ test("a tracked link to the user's own folder stays in Git", (t) => {
   symlinkSync("../tools", box.at("project/.claude/skills"));
   box.git("add", ".");
   box.git("commit", "-qm", "own link");
-  const { text } = box.run("||1||||||");
+  const { text } = box.run("||as||||||");
   assert.doesNotMatch(text, /Stop tracking/);
   assert.equal(box.git("ls-files", ".claude/skills").trim(), ".claude/skills");
 });
@@ -538,4 +543,12 @@ test("files keep their line endings in a clone on Windows", (t) => {
   box.git("commit", "-qm", "hook");
   box.git("clone", "-q", "-c", "core.autocrlf=true", box.at("project"), box.at("clone"));
   assert.equal(box.read("clone/hook"), "#!/bin/sh\nexit 0\n");
+});
+
+test("Ctrl+C at a question changes nothing", (t) => {
+  const box = sandbox(t);
+  const { code, text } = box.run("||c");
+  assert.equal(code, 130, text);
+  assert.match(text, /Stopped\. Nothing was changed/);
+  assert.equal(box.calls("add").length, 0);
 });

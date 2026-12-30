@@ -4,7 +4,8 @@ Another skill told you to load one of these, and it is not installed. Never inst
 on your own, because a skill is other people's text that runs with your permissions.
 Never carry on in silence either.
 
-**Ask once in this task,** before the step that needs it:
+**Ask once in this task,** before the step that needs it, as described in
+[questions.md](questions.md):
 
 > `tdd` from mattpocock/skills is not installed. `implement-task` uses it to write tests
 > before code. Install it? I recommend yes. Without it I follow the short rules in

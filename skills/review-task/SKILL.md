@@ -148,5 +148,9 @@ name what you removed. Everything else stays under Optional.
 <what was skipped, missing or could not run>
 ```
 
-Leave out empty sections, except "Not checked". In report-only mode, end by asking
-which numbers to fix.
+Leave out empty sections, except "Not checked".
+
+After the report, ask in the question picker of your tool, as described in
+`references/questions.md` of `engineering-standards`: up to three points from "Your
+decision". In report-only mode, first ask what to fix: everything under "Must fix",
+nothing, or the numbers that the user types.

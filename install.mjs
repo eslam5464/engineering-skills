@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Asks what to install, update or remove, then does it for Claude Code, Codex and OpenCode.
-import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 
+import { StoppedError, pick } from "./installer/picker.mjs";
 import { remove } from "./installer/removal.mjs";
 import { install, link, update } from "./installer/setup.mjs";
 
@@ -21,31 +21,9 @@ Without options it asks where and what to install.
   --dry-run   Show what would happen
   --help      Show this text`;
 
-class StoppedError extends Error {}
-
 function nodeIsTooOld() {
   const [major, minor] = process.versions.node.split(".").map(Number);
   return major < MIN_NODE[0] || (major === MIN_NODE[0] && minor < MIN_NODE[1]);
-}
-
-/**
- * Lets `work` ask questions in the terminal.
- *
- * Throws StoppedError when the user closes the input, because the pending question
- * would otherwise never be answered.
- */
-async function withTerminal(work) {
-  const terminal = createInterface({ input: process.stdin, output: process.stdout });
-  const closed = new Promise((_, reject) => {
-    terminal.once("close", () => reject(new StoppedError()));
-  });
-  closed.catch(() => {}); // Closing after the last answer is not an error.
-  const ask = (text) => Promise.race([terminal.question(text), closed]);
-  try {
-    return await work(ask);
-  } finally {
-    terminal.close();
-  }
 }
 
 function readOptions() {
@@ -96,13 +74,13 @@ async function main() {
   }
 
   const action = options.remove ? remove : options.update ? update : install;
-  return options.yes ? action(null, options) : withTerminal((ask) => action(ask, options));
+  return action(options.yes ? null : (question) => pick(question), options);
 }
 
 try {
   process.exitCode = await main();
 } catch (error) {
-  if (!(error instanceof StoppedError) && error.name !== "AbortError") throw error;
+  if (!(error instanceof StoppedError)) throw error;
   console.log("\nStopped. Nothing was changed.");
   process.exitCode = 130;
 }
