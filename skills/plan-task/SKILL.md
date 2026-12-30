@@ -30,7 +30,8 @@ attention and makes your other questions easier to ignore.
 - Installed versions in the lock file. Check official documentation before relying
   on a library feature.
 
-Load the `engineering-standards` skill by name and follow its loading table.
+Load the `engineering-standards` skill by name and follow its loading table. When you
+still search after about 15 tries for one question, read its `references/code-map.md`.
 
 Then write two private lists: what you know and where you read it, and what is
 still undecided. If the request conflicts with a rule or a decision record, that

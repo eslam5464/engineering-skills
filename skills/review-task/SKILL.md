@@ -52,6 +52,9 @@ normal rules for delegating. Pass it the scope from step 1, not your reasoning o
 your opinion of the change. If you cannot start one, reread the full diff yourself
 and say in the report that the review was not independent.
 
+When tracing the callers takes about 15 searches for one question, read
+`references/code-map.md` of `engineering-standards`.
+
 It checks, in this order:
 
 1. Each requirement: met, partly met, missing, or built differently.

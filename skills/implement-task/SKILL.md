@@ -43,6 +43,9 @@ Load the `tdd` skill by name. If it is missing, ask as described in
 `references/missing-skills.md` of `engineering-standards`. **One change to it:** the tests in the approved plan
 are already agreed, so do not ask the user to confirm them again.
 
+When finding the code takes about 15 searches for one question, read
+`references/code-map.md` of `engineering-standards`.
+
 For each step in the plan, in order:
 
 1. Write one test from the step. Run it and see it fail for the reason you expect.
