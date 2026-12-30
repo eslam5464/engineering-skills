@@ -151,18 +151,20 @@ read what changed when you update.
 **Missing one?** The agent asks you before it installs a skill. If you say no, it works
 without it, tells you so, and asks again in the next task that needs it.
 
+**Too many searches?** When the agent needs about 15 searches for one question, it offers
+[Graphify](https://github.com/Graphify-Labs/graphify), which builds a map of your code. That
+can save tokens when the agent would otherwise open many files. It helps little in a small
+project. The map stays on your computer and out of Git, and the agent
+updates it before it uses it. To add it yourself, follow
+[these steps](skills/engineering-standards/references/code-map.md#after-a-yes).
+
 <details>
 <summary><b>Left out on purpose</b></summary>
 
 - `implement` and `code-review` from mattpocock/skills do the same jobs as the skills
   here, and an agent would have to guess between them.
-- `graphify` asks to be used for every codebase question and installs Python
-  packages. `setup-project` offers it for a very large project. To add it yourself, from
-  inside that project:
-
-  ```bash
-  npx skills add graphify-labs/graphify --skill graphify --agent universal --copy
-  ```
+- `graphify` asks to be used for every codebase question and installs a program of about
+  180 MB. The agent offers it only when it helps, see below.
 
 </details>
 

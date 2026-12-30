@@ -84,8 +84,8 @@ every part, with its checks and CI.
 - how it is really written: the entry points, one feature from start to end, its tests,
   and recent commits
 
-For a codebase too large to read this way, offer the `graphify` skill, which builds a
-map of the code. Offer it once, with the reason. Never install it unasked.
+For a codebase too large to read this way, offer a map of the code, as described in
+`references/code-map.md` of `engineering-standards`. Never install it unasked.
 
 **Test each command.** Run the ones that install, check, test and start the project,
 in a separate worktree or copy when they could change files. Do not run anything that
